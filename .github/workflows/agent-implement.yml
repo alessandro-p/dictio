@@ -234,10 +234,10 @@ jobs:
 
       # With FACTORY_PAT, because a label added with GITHUB_TOKEN starts no
       # workflow.
-      - name: Hand the pull request to the reviewer
+      - name: Hand the pull request to the reviewer and the tester
         env:
           PR_URL: ${{ steps.pr.outputs.url }}
-        run: gh pr edit "$PR_URL" --add-label agent:review
+        run: gh pr edit "$PR_URL" --add-label agent:review --add-label agent:qa
 
   report:
     needs: [start, build, publish]
@@ -255,11 +255,11 @@ jobs:
         run: |
           set -euo pipefail
           if [ "$RESULT" = success ]; then
-            message="Opened $PR_URL and handed it to the reviewer."
+            message="Opened $PR_URL and handed it to the reviewer and the tester."
           else
             gh issue edit "$ISSUE" --add-label agent:blocked
             if [ -n "$PR_URL" ]; then
-              message="Opened $PR_URL but couldn't hand it to the reviewer. Add \`agent:review\` to it."
+              message="Opened $PR_URL but couldn't hand it on. Add \`agent:review\` and \`agent:qa\` to it."
             else
               message="The run failed. Add \`agent:implement\` again to retry."
             fi
