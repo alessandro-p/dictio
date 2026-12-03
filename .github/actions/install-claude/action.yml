@@ -1,0 +1,15 @@
+name: Install Claude Code
+description: Installs the pinned Claude Code CLI and checks it's the one on PATH.
+
+runs:
+  using: composite
+  steps:
+    # --allow-scripts: npm skips install scripts unless allowed, and Claude
+    # Code's postinstall swaps its stub for the real binary.
+    - shell: bash
+      run: |
+        set -euo pipefail
+        npm install -g --allow-scripts=@anthropic-ai/claude-code @anthropic-ai/claude-code@2.1.332
+        # Fail if another claude on PATH would run instead of the pinned one.
+        command -v claude
+        claude --version | grep -F "2.1.332"

@@ -44,8 +44,8 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      # The reviewer's prompt, code, skill and rules come from the base branch,
-      # so a pull request can't change the review of itself.
+      # The reviewer's prompt, code, actions, skill and rules come from the base
+      # branch, so a pull request can't change the review of itself.
       - name: Checkout the reviewer from the base branch
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -54,39 +54,19 @@ jobs:
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /.github/factory/
+            /.github/actions/
             /.agents/skills/code-review/
             /CODING_STANDARDS.md
           persist-credentials: false
 
+      # A `./` action runs whatever is on disk at that path, so each one here
+      # loads from .base, never from the pull request.
       - name: Fetch the ticket
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TICKET: ${{ runner.temp }}/review/ticket.md
-        run: |
-          set -euo pipefail
-          mkdir -p "$(dirname "$TICKET")"
-
-          # The first "Closes #12" (or Fixes/Resolves) in the PR body, as "12".
-          issue=$(gh pr view "$PR_NUMBER" --json body --jq .body \
-            | grep -oiE '(closes|fixes|resolves) #[0-9]+' | head -n1 | grep -oE '[0-9]+' || true)
-
-          if [ -z "$issue" ]; then
-            echo "No ticket: the pull request does not say which issue it closes." > "$TICKET"
-          else
-            gh api "repos/$GH_REPO/issues/$issue" > "$RUNNER_TEMP/issue.json"
-            # Anyone can open an issue on a public repo: only show the agent
-            # one written by someone on the project.
-            case "$(jq -r .author_association "$RUNNER_TEMP/issue.json")" in
-              OWNER | MEMBER | COLLABORATOR)
-                # Write it as "# #12: Title", a blank line, then the body.
-                jq -r '"# #\(.number): \(.title)\n\n\(.body // "")"' "$RUNNER_TEMP/issue.json" > "$TICKET"
-                ;;
-              *)
-                echo "No ticket: #$issue was opened by someone outside the project, so it is not shown." > "$TICKET"
-                ;;
-            esac
-          fi
-          cat "$TICKET"
+        uses: ./.base/.github/actions/fetch-ticket
+        with:
+          token: ${{ github.token }}
+          path: ${{ runner.temp }}/review/ticket.md
+          pull-request: ${{ github.event.pull_request.number }}
 
       - name: Setup pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -102,15 +82,8 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile --ignore-scripts
 
-      # --allow-scripts: npm skips install scripts unless allowed, and Claude
-      # Code's postinstall swaps its stub for the real binary.
       - name: Install Claude Code
-        run: |
-          set -euo pipefail
-          npm install -g --allow-scripts=@anthropic-ai/claude-code @anthropic-ai/claude-code@2.1.332
-          # Fail if another claude on PATH would run instead of the pinned one.
-          command -v claude
-          claude --version | grep -F "2.1.332"
+        uses: ./.base/.github/actions/install-claude
 
       - name: Review
         env:

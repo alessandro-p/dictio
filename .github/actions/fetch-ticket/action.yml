@@ -1,0 +1,70 @@
+name: Fetch the ticket
+description: >-
+  Writes an issue as Markdown for an agent to read: "# #12: Title", the body,
+  then each comment by someone on the project. Anyone can write on a public
+  repo, so an issue or comment by anyone else is left out.
+
+inputs:
+  token:
+    description: A token that can read issues and pull requests.
+    required: true
+  path:
+    description: The file to write.
+    required: true
+  issue:
+    description: The issue number. Leave it out to give `pull-request`.
+    required: false
+  pull-request:
+    description: >-
+      A pull request number. Its ticket is the first issue its body says it
+      closes ("Closes #12", or Fixes or Resolves).
+    required: false
+
+runs:
+  using: composite
+  steps:
+    # Inputs reach the script as environment variables, never as ${{ }} in
+    # it, so their text can't become shell code.
+    - shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        GH_REPO: ${{ github.repository }}
+        TICKET: ${{ inputs.path }}
+        ISSUE: ${{ inputs.issue }}
+        PR_NUMBER: ${{ inputs.pull-request }}
+      run: |
+        set -euo pipefail
+        mkdir -p "$(dirname "$TICKET")"
+
+        if [ -z "$ISSUE" ]; then
+          ISSUE=$(gh pr view "$PR_NUMBER" --json body --jq .body \
+            | grep -oiE '(closes|fixes|resolves) #[0-9]+' | head -n1 | grep -oE '[0-9]+' || true)
+        fi
+        if [ -z "$ISSUE" ]; then
+          echo "No ticket: the pull request does not say which issue it closes." > "$TICKET"
+          cat "$TICKET"
+          exit 0
+        fi
+        if ! [[ "$ISSUE" =~ ^[0-9]+$ ]]; then
+          echo "::error::Not an issue number: $ISSUE"
+          exit 1
+        fi
+
+        issue="$(mktemp)"
+        comments="$(mktemp)"
+        gh api "repos/$GH_REPO/issues/$ISSUE" > "$issue"
+        # Every page of comments, as one array.
+        gh api --paginate --slurp "repos/$GH_REPO/issues/$ISSUE/comments" \
+          | jq 'add // []' > "$comments"
+
+        jq -r --slurpfile comments "$comments" '
+          def on_project: .author_association | IN("OWNER", "MEMBER", "COLLABORATOR");
+          if on_project | not then
+            "No ticket: #\(.number) was opened by someone outside the project, so it is not shown."
+          else
+            "# #\(.number): \(.title)\n\n\(.body // "")"
+            + ([$comments[0][] | select(on_project)
+                | "\n\n## Comment by \(.user.login)\n\n\(.body // "")"] | join(""))
+          end
+        ' "$issue" > "$TICKET"
+        cat "$TICKET"
