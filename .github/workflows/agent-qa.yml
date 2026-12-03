@@ -58,47 +58,27 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      # The tester's prompt and code come from the base branch, so a pull
-      # request can't change the testing of itself.
+      # The tester's prompt, code and actions come from the base branch, so a
+      # pull request can't change the testing of itself.
       - name: Checkout the tester from the base branch
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.base.sha }}
           path: .base
           sparse-checkout-cone-mode: false
-          sparse-checkout: /.github/factory/
+          sparse-checkout: |
+            /.github/factory/
+            /.github/actions/
           persist-credentials: false
 
-      # The same as the review workflow's step.
+      # A `./` action runs whatever is on disk at that path. Each one here
+      # loads from .base before the pull request's code has run.
       - name: Fetch the ticket
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TICKET: ${{ runner.temp }}/ticket/ticket.md
-        run: |
-          set -euo pipefail
-          mkdir -p "$(dirname "$TICKET")"
-
-          # The first "Closes #12" (or Fixes/Resolves) in the PR body, as "12".
-          issue=$(gh pr view "$PR_NUMBER" --json body --jq .body \
-            | grep -oiE '(closes|fixes|resolves) #[0-9]+' | head -n1 | grep -oE '[0-9]+' || true)
-
-          if [ -z "$issue" ]; then
-            echo "No ticket: the pull request does not say which issue it closes." > "$TICKET"
-          else
-            gh api "repos/$GH_REPO/issues/$issue" > "$RUNNER_TEMP/issue.json"
-            # Anyone can open an issue on a public repo: only show the agent
-            # one written by someone on the project.
-            case "$(jq -r .author_association "$RUNNER_TEMP/issue.json")" in
-              OWNER | MEMBER | COLLABORATOR)
-                # Write it as "# #12: Title", a blank line, then the body.
-                jq -r '"# #\(.number): \(.title)\n\n\(.body // "")"' "$RUNNER_TEMP/issue.json" > "$TICKET"
-                ;;
-              *)
-                echo "No ticket: #$issue was opened by someone outside the project, so it is not shown." > "$TICKET"
-                ;;
-            esac
-          fi
-          cat "$TICKET"
+        uses: ./.base/.github/actions/fetch-ticket
+        with:
+          token: ${{ github.token }}
+          path: ${{ runner.temp }}/ticket/ticket.md
+          pull-request: ${{ github.event.pull_request.number }}
 
       - name: Setup pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -109,6 +89,19 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
 
+      # No install scripts: the launcher links the native binary on first run.
+      # On CI, agent-browser starts Chrome with --no-sandbox.
+      - name: Install agent-browser and Chrome
+        run: |
+          set -euo pipefail
+          npm install -g agent-browser@0.44.0
+          agent-browser --version | grep -F "0.44.0"
+          agent-browser install --with-deps
+
+      - name: Install Claude Code
+        uses: ./.base/.github/actions/install-claude
+
+      # The pull request's code runs from here on.
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
@@ -123,25 +116,6 @@ jobs:
           pnpm start > "$RUNNER_TEMP/app.log" 2>&1 &
           curl --silent --fail --output /dev/null \
             --retry 30 --retry-delay 1 --retry-connrefused "$APP_URL"
-
-      # No install scripts: the launcher links the native binary on first run.
-      # On CI, agent-browser starts Chrome with --no-sandbox.
-      - name: Install agent-browser and Chrome
-        run: |
-          set -euo pipefail
-          npm install -g agent-browser@0.44.0
-          agent-browser --version | grep -F "0.44.0"
-          agent-browser install --with-deps
-
-      # --allow-scripts: npm skips install scripts unless allowed, and Claude
-      # Code's postinstall swaps its stub for the real binary.
-      - name: Install Claude Code
-        run: |
-          set -euo pipefail
-          npm install -g --allow-scripts=@anthropic-ai/claude-code @anthropic-ai/claude-code@2.1.332
-          # Fail if another claude on PATH would run instead of the pinned one.
-          command -v claude
-          claude --version | grep -F "2.1.332"
 
       - name: Test
         env:

@@ -79,33 +79,17 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      # --allow-scripts: npm skips install scripts unless allowed, and Claude
-      # Code's postinstall swaps its stub for the real binary.
+      # A `./` action runs whatever is on disk at that path: here, the default
+      # branch, before the agent has run.
       - name: Install Claude Code
-        run: |
-          set -euo pipefail
-          npm install -g --allow-scripts=@anthropic-ai/claude-code @anthropic-ai/claude-code@2.1.332
-          # Fail if another claude on PATH would run instead of the pinned one.
-          command -v claude
-          claude --version | grep -F "2.1.332"
+        uses: ./.github/actions/install-claude
 
       - name: Fetch the ticket
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TICKET: ${{ runner.temp }}/implement/ticket.md
-        run: |
-          set -euo pipefail
-          mkdir -p "$(dirname "$TICKET")"
-          # "# #12: Title", the body, then each comment by someone on the
-          # project. The factory's comments come from github-actions[bot],
-          # which isn't, so they're left out.
-          gh issue view "$ISSUE" --json number,title,body,comments | jq -r '
-            "# #\(.number): \(.title)\n\n\(.body // "")"
-            + ([.comments[]
-                | select(.authorAssociation | IN("OWNER", "MEMBER", "COLLABORATOR"))
-                | "\n\n## Comment by \(.author.login)\n\n\(.body)"] | join(""))
-          ' > "$TICKET"
-          cat "$TICKET"
+        uses: ./.github/actions/fetch-ticket
+        with:
+          token: ${{ github.token }}
+          path: ${{ runner.temp }}/implement/ticket.md
+          issue: ${{ github.event.issue.number }}
 
       - name: Open the branch
         id: base
