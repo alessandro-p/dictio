@@ -1,0 +1,60 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["summary", "checks", "screenshots"],
+  "properties": {
+    "summary": {
+      "type": "string",
+      "minLength": 1,
+      "description": "What you tested and what you saw, in one to three sentences."
+    },
+    "checks": {
+      "type": "array",
+      "minItems": 1,
+      "description": "One per behaviour you tested.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["title", "passed", "notes"],
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The behaviour in a few words, plain text."
+          },
+          "passed": {
+            "type": "boolean",
+            "description": "True only if you saw it work."
+          },
+          "notes": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Markdown: what you did and what you saw. On a failure, what you expected instead."
+          }
+        }
+      }
+    },
+    "screenshots": {
+      "type": "array",
+      "maxItems": 10,
+      "description": "The screenshots you saved, in the order to show them.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["file", "caption"],
+        "properties": {
+          "file": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]+\\.png$",
+            "description": "Its name in the screenshots directory, e.g. desktop.png."
+          },
+          "caption": {
+            "type": "string",
+            "minLength": 1,
+            "description": "What it shows, plain text."
+          }
+        }
+      }
+    }
+  }
+}
