@@ -409,12 +409,14 @@ export function Training({
   only,
   onExit,
   onOpenEntry,
+  renderMissed,
 }: {
   store: Store;
   glossary: Glossary;
   only?: string[];
   onExit: () => void;
   onOpenEntry: (id: string) => void;
+  renderMissed?: ((entry: Entry) => React.ReactNode) | undefined;
 }) {
   const pool = store.data.entries.filter(
     (x) => x.glossaryId === glossary.id && (!only || only.includes(x.id)),
@@ -449,18 +451,26 @@ export function Training({
         {missedEntries.length > 0 && (
           <>
             <p className="text-sm font-medium">Missed</p>
-            <ul className="flex flex-col divide-y rounded-md border">
-              {missedEntries.map((x) => (
-                <li key={x.id}>
-                  <button
-                    className="w-full p-3 text-left"
-                    onClick={() => onOpenEntry(x.id)}
-                  >
-                    {x.term}
-                  </button>
-                </li>
-              ))}
-            </ul>
+            {renderMissed ? (
+              <div className="flex flex-col gap-2">
+                {missedEntries.map((x) => (
+                  <div key={x.id}>{renderMissed(x)}</div>
+                ))}
+              </div>
+            ) : (
+              <ul className="flex flex-col divide-y rounded-md border">
+                {missedEntries.map((x) => (
+                  <li key={x.id}>
+                    <button
+                      className="w-full p-3 text-left"
+                      onClick={() => onOpenEntry(x.id)}
+                    >
+                      {x.term}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
             <Button
               size="lg"
               onClick={() => {
@@ -544,10 +554,12 @@ export function SearchPanel({
   store,
   onOpen,
   initialGlossaryId,
+  renderHit,
 }: {
   store: Store;
   onOpen: (hit: Hit) => void;
-  initialGlossaryId?: string;
+  renderHit?: ((hit: Hit) => React.ReactNode) | undefined;
+  initialGlossaryId?: string | undefined;
 }) {
   const [query, setQuery] = useState("");
   const [glossaryId, setGlossaryId] = useState(initialGlossaryId ?? "");
@@ -601,6 +613,12 @@ export function SearchPanel({
         <p className="py-8 text-center text-sm text-muted-foreground">
           No entries found
         </p>
+      ) : renderHit ? (
+        <div className="flex flex-col gap-2">
+          {hits.map((hit) => (
+            <div key={hit.entry.id}>{renderHit(hit)}</div>
+          ))}
+        </div>
       ) : (
         <ul className="flex flex-col divide-y">
           {hits.map((hit) => (

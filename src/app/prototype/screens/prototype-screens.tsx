@@ -9,15 +9,17 @@ import type { Nav, Store } from "./shared";
 import { VariantA, name as nameA } from "./variant-a";
 import { VariantB, name as nameB } from "./variant-b";
 import { VariantC, name as nameC } from "./variant-c";
+import { VariantD, name as nameD } from "./variant-d";
 
 const VARIANTS = [
   { key: "A", name: nameA, Component: VariantA },
   { key: "B", name: nameB, Component: VariantB },
   { key: "C", name: nameC, Component: VariantC },
+  { key: "D", name: nameD, Component: VariantD },
 ];
 
 export function PrototypeScreens() {
-  const key = useSearchParams().get("variant") ?? "A";
+  const key = useSearchParams().get("variant") ?? "D";
   const variant = VARIANTS.find((v) => v.key === key) ?? VARIANTS[0];
   const [data, setData] = useState<Data>(SAMPLE);
   const [stack, setStack] = useState<Screen[]>([{ name: "glossaries" }]);
