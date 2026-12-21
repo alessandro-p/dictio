@@ -20,7 +20,7 @@ const claudeArgs = (schema: string, readDir: string): string[] => [
   // split, which leaves this machine no secret but the Claude token.
   // https://code.claude.com/docs/en/permission-modes
   "--dangerously-skip-permissions",
-  // One more directory it may read: the one holding the ticket.
+  // One more directory it may read: the one holding the ticket and the spec.
   "--add-dir",
   readDir,
   // Print one JSON object with the run's result and metadata.
@@ -35,7 +35,7 @@ const main = (): void => {
   const ticket = required("TICKET");
   const prompt = fill(
     readFileSync(join(import.meta.dirname, "implement.md"), "utf8"),
-    { TICKET: ticket },
+    { TICKET: ticket, SPEC: required("SPEC") },
   );
   const schema = readFileSync(
     join(import.meta.dirname, "implement-schema.json"),

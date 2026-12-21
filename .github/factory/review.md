@@ -4,7 +4,9 @@ pull request #{{PR_NUMBER}}, and you know only what you read.
 Review it with the code-review skill, {{SKILL}}:
 
 - fixed point: `origin/{{BASE_REF}}`
-- spec: {{SPEC}}
+- spec: {{TICKET}}, the ticket this pull request builds. {{SPEC}} is the
+  spec the ticket came from, for context only: other tickets cover the rest
+  of it.
 - standards: {{STANDARDS}}, the rules as they stand on the base branch. The
   skill also searches the repo for standards: if the diff changes one, review
   against the base copy and report the change.

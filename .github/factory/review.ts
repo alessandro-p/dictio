@@ -113,7 +113,7 @@ export const renderReview = (
     "## Rules this review wanted and could not find",
     rules,
     "---",
-    `Reviewed by the review workflow ([logs](${runUrl})). It saw the diff, the coding standards and the ticket, and nothing else.`,
+    `Reviewed by the review workflow ([logs](${runUrl})). It saw the diff, the coding standards, the ticket and its spec, and nothing else.`,
   ].join("\n\n");
 
   const comments = output.findings.filter(isInline).map((finding) => ({
@@ -153,7 +153,7 @@ const claudeArgs = (schema: string, readDir: string): string[] => [
   // Denied outright, even if a setting allowed them.
   "--disallowedTools",
   "Edit,Write,NotebookEdit",
-  // One more directory it may read: the one holding the ticket.
+  // One more directory it may read: the one holding the ticket and the spec.
   "--add-dir",
   readDir,
   // Print one JSON object with the run's result and metadata.
@@ -176,7 +176,8 @@ const main = (): void => {
       BASE_REF: baseRef,
       SKILL: join(base, ".agents/skills/code-review/SKILL.md"),
       STANDARDS: join(base, "CODING_STANDARDS.md"),
-      SPEC: ticket,
+      TICKET: ticket,
+      SPEC: required("SPEC"),
     },
   );
   const schema = readFileSync(

@@ -93,7 +93,7 @@ const claudeArgs = (schema: string, readDirs: string[]): string[] => [
   // Denied outright, even if a setting allowed them.
   "--disallowedTools",
   "Edit,Write,NotebookEdit",
-  // More directories it may read: the ticket's, and the screenshots'.
+  // More directories it may read: the ticket and spec's, and the screenshots'.
   "--add-dir",
   ...readDirs,
   // Print one JSON object with the run's result and metadata.
@@ -116,7 +116,8 @@ const main = (): void => {
       PR_NUMBER: required("PR_NUMBER"),
       BASE_REF: required("BASE_REF"),
       APP_URL: required("APP_URL"),
-      SPEC: ticket,
+      TICKET: ticket,
+      SPEC: required("SPEC"),
       SHOTS: shots,
     },
   );
