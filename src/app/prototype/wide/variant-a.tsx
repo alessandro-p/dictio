@@ -2,11 +2,14 @@
 
 // PROTOTYPE (throwaway). Variant A: the phone layout, widened.
 // - A full-width top bar (logo, search, gear) over one centred column.
-// - Home: glossary cards in two columns. Glossary: entry cards in two columns.
-// - The centred floating + stays. Sheets become centred dialogs.
+// - Home: glossary cards in two columns. Glossary: one column of entry cards,
+//   as on the phone, so the alphabetical order reads straight down.
+// - No floating +: "New entry" (and "New glossary" on home) are buttons in the
+//   page header. Sheets become centred dialogs.
 // - Settings is a page: its sections stacked in the column.
+// - Keyboard: "/" opens search, "n" opens a new entry.
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ChevronLeft,
   Ellipsis,
@@ -14,7 +17,6 @@ import {
   Plus,
   Search,
   Settings,
-  SquarePen,
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -45,11 +47,40 @@ export function VariantA({ store, nav }: { store: Store; nav: Nav<Screen> }) {
   const screen = nav.stack.at(-1) ?? { name: "glossaries" };
   const { data } = store;
   const [sheet, setSheet] = useState<Sheet>();
-  const [menu, setMenu] = useState(false);
   const [lastId, setLastId] = useState<string>();
   const undo = useUndo(store);
   const sorted = byName(data.glossaries);
   const goHome = () => nav.reset({ name: "glossaries" });
+  const inGlossary = screen.name === "glossary" ? screen.id : undefined;
+  const canAdd =
+    (screen.name === "glossaries" && sorted.length > 0) || !!inGlossary;
+  const newEntry = () =>
+    setSheet(
+      inGlossary
+        ? { kind: "entry-form", glossaryId: inGlossary }
+        : { kind: "entry-form" },
+    );
+
+  useEffect(() => {
+    const onKey = (ev: KeyboardEvent) => {
+      const el = ev.target as HTMLElement;
+      if (sheet || ev.metaKey || ev.ctrlKey || ev.altKey) return;
+      if (el.closest("input, textarea, select, [contenteditable]")) return;
+      if (
+        ev.key === "/" &&
+        screen.name !== "search" &&
+        screen.name !== "train"
+      ) {
+        ev.preventDefault();
+        nav.push({ name: "search" });
+      } else if (ev.key === "n" && canAdd) {
+        ev.preventDefault();
+        newEntry();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
 
   const card = (entry: Entry, label?: string) => (
     <EntryCard
@@ -100,7 +131,6 @@ export function VariantA({ store, nav }: { store: Store; nav: Nav<Screen> }) {
   }
 
   let page: React.ReactNode;
-  let fab: (() => void) | undefined;
 
   switch (screen.name) {
     case "glossary": {
@@ -110,10 +140,6 @@ export function VariantA({ store, nav }: { store: Store; nav: Nav<Screen> }) {
         break;
       }
       const entries = entriesOf(data, g.id);
-      fab = () => {
-        setLastId(g.id);
-        setSheet({ kind: "entry-form", glossaryId: g.id });
-      };
       page = (
         <>
           <div className="flex items-center gap-2 pt-6">
@@ -148,20 +174,31 @@ export function VariantA({ store, nav }: { store: Store; nav: Nav<Screen> }) {
               {g.from} → {g.to} · {entries.length}{" "}
               {entries.length === 1 ? "entry" : "entries"}
             </span>
-            <Button
-              disabled={entries.length === 0}
-              onClick={() => nav.push({ name: "train", glossaryId: g.id })}
-            >
-              Train
-            </Button>
+            <div className="flex gap-2">
+              <Button
+                variant="outline"
+                disabled={entries.length === 0}
+                onClick={() => nav.push({ name: "train", glossaryId: g.id })}
+              >
+                Train
+              </Button>
+              <Button
+                onClick={() => {
+                  setLastId(g.id);
+                  newEntry();
+                }}
+              >
+                <Plus /> New entry
+              </Button>
+            </div>
           </div>
           {entries.length === 0 ? (
             <Empty
               title="No entries yet"
-              body={`Click + to add a ${g.from} term and its ${g.to} translations.`}
+              body={`Add a ${g.from} term and its ${g.to} translations with New entry.`}
             />
           ) : (
-            <div className="columns-2 gap-3 pb-28 [&>*]:mb-3">
+            <div className="mx-auto flex max-w-2xl flex-col gap-3 pb-16 pl-12">
               {entries.map((x) => card(x))}
             </div>
           )}
@@ -207,22 +244,32 @@ export function VariantA({ store, nav }: { store: Store; nav: Nav<Screen> }) {
       page = <MissingGlossary onHome={goHome} />;
       break;
     default:
-      fab =
-        sorted.length === 0
-          ? () => setSheet({ kind: "glossary-form" })
-          : () => setMenu(!menu);
       page =
         sorted.length === 0 ? (
           <Empty
             title="Welcome to dictio"
-            body="Collect the terms you're learning, with their translations, and train on them. Start with a glossary: click +."
+            body="Collect the terms you're learning, with their translations, and train on them. Start with a glossary."
+            action={
+              <Button onClick={() => setSheet({ kind: "glossary-form" })}>
+                <FolderPlus /> New glossary
+              </Button>
+            }
           />
         ) : (
           <>
-            <h1 className="pt-6 pb-3 text-3xl font-semibold">
-              Your glossaries
-            </h1>
-            <div className="grid grid-cols-2 gap-3 pb-28">
+            <div className="flex items-center gap-2 pt-6 pb-3">
+              <h1 className="flex-1 text-3xl font-semibold">Your glossaries</h1>
+              <Button
+                variant="outline"
+                onClick={() => setSheet({ kind: "glossary-form" })}
+              >
+                <FolderPlus /> New glossary
+              </Button>
+              <Button onClick={newEntry}>
+                <Plus /> New entry
+              </Button>
+            </div>
+            <div className="grid grid-cols-2 gap-3 pb-16">
               {sorted.map((g) => {
                 const n = entriesOf(data, g.id).length;
                 return (
@@ -297,45 +344,11 @@ export function VariantA({ store, nav }: { store: Store; nav: Nav<Screen> }) {
 
       <main className="mx-auto max-w-4xl px-6">{page}</main>
 
-      {menu && fab && (
-        <div
-          className="fixed inset-0 z-20 flex flex-col items-center justify-end gap-2 bg-foreground/20 pb-40"
-          onClick={() => setMenu(false)}
-        >
-          <Button
-            size="lg"
-            variant="secondary"
-            className="shadow-md"
-            onClick={() => setSheet({ kind: "entry-form" })}
-          >
-            <SquarePen /> New entry
-          </Button>
-          <Button
-            size="lg"
-            variant="secondary"
-            className="shadow-md"
-            onClick={() => setSheet({ kind: "glossary-form" })}
-          >
-            <FolderPlus /> New glossary
-          </Button>
-        </div>
-      )}
-
-      {fab && !sheet && (
-        <Button
-          aria-label={menu ? "Close" : "Add"}
-          className="fixed bottom-20 left-1/2 z-30 size-14 -translate-x-1/2 rounded-full shadow-lg"
-          onClick={fab}
-        >
-          {menu ? <X className="size-6" /> : <Plus className="size-6" />}
-        </Button>
-      )}
-
       {undo.deleted && (
         <UndoToast
           deleted={undo.deleted}
           onUndo={undo.undo}
-          className="bottom-40 left-1/2 -translate-x-1/2"
+          className="bottom-20 left-1/2 -translate-x-1/2"
         />
       )}
 
@@ -343,10 +356,7 @@ export function VariantA({ store, nav }: { store: Store; nav: Nav<Screen> }) {
         <Overlay
           kind="dialog"
           title={content.title}
-          onClose={() => {
-            setSheet(undefined);
-            setMenu(false);
-          }}
+          onClose={() => setSheet(undefined)}
         >
           {content.body}
         </Overlay>
