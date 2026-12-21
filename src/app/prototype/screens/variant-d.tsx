@@ -11,7 +11,7 @@
 // - Training is full screen with nothing else in view (A); missed entries come
 //   back as cards. Entries never get a URL of their own.
 
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import {
   ChevronLeft,
   Download,
@@ -25,6 +25,7 @@ import {
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { BrandContext } from "../identity/brand";
 import { byName, entriesOf, type Entry, type Screen } from "./data";
 import {
   DataPanel,
@@ -134,6 +135,7 @@ export function VariantD({ store, nav }: { store: Store; nav: Nav<Screen> }) {
   const [menu, setMenu] = useState(false);
   const [deleted, setDeleted] = useState<Entry>();
   const [lastId, setLastId] = useState<string>();
+  const brand = useContext(BrandContext);
   const sorted = byName(data.glossaries);
   const goHome = () => nav.reset({ name: "glossaries" });
 
@@ -289,7 +291,9 @@ export function VariantD({ store, nav }: { store: Store; nav: Nav<Screen> }) {
       page = (
         <div className="flex flex-col gap-3 p-4 pb-24">
           <div className="flex items-center justify-between">
-            <h1 className="text-2xl font-semibold">dictio</h1>
+            <h1 className="text-2xl font-semibold">
+              {brand.wordmark ?? "dictio"}
+            </h1>
             <Button
               variant="ghost"
               size="icon"
@@ -319,6 +323,7 @@ export function VariantD({ store, nav }: { store: Store; nav: Nav<Screen> }) {
                 <section
                   key={g.id}
                   className="flex items-center gap-2 rounded-xl border pr-3"
+                  style={brand.glossaryStyle?.(g.id)}
                 >
                   <button
                     className="flex flex-1 flex-col items-start p-4 text-left"
