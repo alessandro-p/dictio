@@ -138,12 +138,16 @@ jobs:
       - name: Build
         run: pnpm build
 
+      # Even when the agent or the checks failed, so its work can be read.
+      # `publish` still runs only when every step here passed.
       - name: Bundle the commits
+        if: ${{ !cancelled() && steps.base.outcome == 'success' }}
         env:
           BASE: ${{ steps.base.outputs.sha }}
         run: git bundle create "$RUNNER_TEMP/implement/commits.bundle" "$BASE..$BRANCH"
 
       - name: Upload the commits and the pull request body
+        if: ${{ !cancelled() && steps.base.outcome == 'success' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: implement
@@ -250,7 +254,7 @@ jobs:
             if [ -n "$PR_URL" ]; then
               message="Opened $PR_URL but couldn't hand it on. Add \`agent:review\` and \`agent:qa\` to it."
             else
-              message="The run failed. Add \`agent:implement\` again to retry."
+              message="The run failed. Add \`agent:implement\` again to retry. Any commits the agent made are in the run's \`implement\` artifact for a day."
             fi
           fi
           gh issue edit "$ISSUE" --remove-label agent:in-progress

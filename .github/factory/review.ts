@@ -156,6 +156,10 @@ const claudeArgs = (schema: string, readDir: string): string[] => [
   // One more directory it may read: the one holding the ticket and the spec.
   "--add-dir",
   readDir,
+  // A full model name is a fixed snapshot; an alias moves to newer models.
+  // https://platform.claude.com/docs/en/about-claude/models/overview
+  "--model",
+  "claude-opus-5-6",
   // Print one JSON object with the run's result and metadata.
   "--output-format",
   "json",
