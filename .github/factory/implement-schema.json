@@ -6,7 +6,7 @@
     "prBody": {
       "type": "string",
       "minLength": 1,
-      "description": "The pull request description, in Markdown: what the ticket asked for, what you built, how each acceptance criterion is met, what you deliberately left out."
+      "description": "The pull request description, in Markdown."
     }
   }
 }
