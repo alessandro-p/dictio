@@ -11,6 +11,8 @@ Follow the first two, and name things in the glossary's terms.
 - Build test-first with the tdd skill. Its seams are already agreed: they are
   the ones the spec's Testing Decisions lists. When the ticket needs a test at
   any other seam, write it and name the seam in the pull request body.
+- Design each module with the codebase-design skill: a deep module behind
+  a small interface, tested through it.
 - End with more passing tests than you started with, and none failing.
 - `pnpm check` and `pnpm build` must pass.
 - Commit with `git commit` on the current branch. Each message is a subject
