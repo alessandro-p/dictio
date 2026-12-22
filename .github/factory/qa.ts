@@ -67,13 +67,14 @@ export const renderQa = (
   return `${sections.join("\n\n")}\n`;
 };
 
+// A full model name is a fixed snapshot; an alias moves to newer models.
+// https://platform.claude.com/docs/en/about-claude/models/overview
+const MODEL = "claude-sonnet-5-6";
+
 // Read-only, plus the browser: files, three git commands that only read
 // history, and agent-browser. Anything else is denied without asking.
 // Flags: https://code.claude.com/docs/en/cli-reference
-const claudeArgs = (schema: string, readDirs: string[]): string[] => [
-  // Run once, non-interactively, and exit (headless mode).
-  // https://code.claude.com/docs/en/headless
-  "--print",
+const claudeArgs = (readDirs: string[]): string[] => [
   // No command-running tools unless named in --tools; file tools stay inside
   // the working directories; settings files in the checkout are ignored.
   "--restricted",
@@ -96,16 +97,6 @@ const claudeArgs = (schema: string, readDirs: string[]): string[] => [
   // More directories it may read: the ticket and spec's, and the screenshots'.
   "--add-dir",
   ...readDirs,
-  // A full model name is a fixed snapshot; an alias moves to newer models.
-  // https://platform.claude.com/docs/en/about-claude/models/overview
-  "--model",
-  "claude-sonnet-5-6",
-  // Print one JSON object with the run's result and metadata.
-  "--output-format",
-  "json",
-  // Make the answer match this schema; it arrives in `structured_output`.
-  "--json-schema",
-  schema,
 ];
 
 const main = (): void => {
@@ -121,7 +112,7 @@ const main = (): void => {
       BASE_REF: required("BASE_REF"),
       APP_URL: required("APP_URL"),
       TICKET: ticket,
-      SPEC: required("SPEC"),
+      SPEC: join(dirname(ticket), "spec.md"),
       SHOTS: shots,
     },
   );
@@ -130,11 +121,12 @@ const main = (): void => {
     "utf8",
   );
 
-  // `--json-schema` made the CLI validate the output against the schema.
-  const output = runClaude(
-    claudeArgs(schema, [dirname(ticket), shots]),
+  const output = runClaude({
+    model: MODEL,
+    schema,
+    args: claudeArgs([dirname(ticket), shots]),
     prompt,
-  ) as QaOutput;
+  }) as QaOutput;
   writeFileSync(
     join(out, "comment.md"),
     renderQa(

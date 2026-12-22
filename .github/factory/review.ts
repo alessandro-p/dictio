@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { fill, required, runClaude } from "./claude.ts";
 
 // These types mirror review-schema.json, which the agent's answer is validated
@@ -126,13 +126,14 @@ export const renderReview = (
   return { body: `${body}\n`, comments };
 };
 
+// A full model name is a fixed snapshot; an alias moves to newer models.
+// https://platform.claude.com/docs/en/about-claude/models/overview
+const MODEL = "claude-opus-5-6";
+
 // Read-only: files, four git commands that only read history, and sub-agents
 // with the same limits. Anything else is denied without asking.
 // Flags: https://code.claude.com/docs/en/cli-reference
-const claudeArgs = (schema: string, readDir: string): string[] => [
-  // Run once, non-interactively, and exit (headless mode).
-  // https://code.claude.com/docs/en/headless
-  "--print",
+const claudeArgs = (readDir: string): string[] => [
   // No command-running tools unless named in --tools; file tools stay inside
   // the working directories; settings files in the checkout are ignored.
   "--restricted",
@@ -156,16 +157,6 @@ const claudeArgs = (schema: string, readDir: string): string[] => [
   // One more directory it may read: the one holding the ticket and the spec.
   "--add-dir",
   readDir,
-  // A full model name is a fixed snapshot; an alias moves to newer models.
-  // https://platform.claude.com/docs/en/about-claude/models/overview
-  "--model",
-  "claude-opus-5-6",
-  // Print one JSON object with the run's result and metadata.
-  "--output-format",
-  "json",
-  // Make the answer match this schema; it arrives in `structured_output`.
-  "--json-schema",
-  schema,
 ];
 
 const main = (): void => {
@@ -181,7 +172,7 @@ const main = (): void => {
       SKILL: join(base, ".agents/skills/code-review/SKILL.md"),
       STANDARDS: join(base, "CODING_STANDARDS.md"),
       TICKET: ticket,
-      SPEC: required("SPEC"),
+      SPEC: join(dirname(ticket), "spec.md"),
     },
   );
   const schema = readFileSync(
@@ -189,11 +180,12 @@ const main = (): void => {
     "utf8",
   );
 
-  // `--json-schema` made the CLI validate the output against the schema.
-  const output = runClaude(
-    claudeArgs(schema, join(ticket, "..")),
+  const output = runClaude({
+    model: MODEL,
+    schema,
+    args: claudeArgs(dirname(ticket)),
     prompt,
-  ) as ReviewOutput;
+  }) as ReviewOutput;
 
   const diff = execFileSync("git", ["diff", `origin/${baseRef}...HEAD`], {
     encoding: "utf8",

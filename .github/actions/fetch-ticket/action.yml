@@ -3,7 +3,7 @@ description: >-
   Writes an issue as Markdown for an agent to read: "# #12: Title", the body,
   then each comment by someone on the project. Anyone can write on a public
   repo, so an issue or comment by anyone else is left out. Also writes the
-  issue's parent, its spec, to a second file.
+  issue's parent, its spec, to spec.md beside it, without comments.
 
 inputs:
   token:
@@ -11,11 +11,6 @@ inputs:
     required: true
   path:
     description: The file to write.
-    required: true
-  spec-path:
-    description: >-
-      The file to write the ticket's spec to: its parent issue, without
-      comments, marked as context only.
     required: true
   issue:
     description: The issue number. Leave it out to give `pull-request`.
@@ -36,12 +31,12 @@ runs:
         GH_TOKEN: ${{ inputs.token }}
         GH_REPO: ${{ github.repository }}
         TICKET: ${{ inputs.path }}
-        SPEC: ${{ inputs.spec-path }}
         ISSUE: ${{ inputs.issue }}
         PR_NUMBER: ${{ inputs.pull-request }}
       run: |
         set -euo pipefail
-        mkdir -p "$(dirname "$TICKET")" "$(dirname "$SPEC")"
+        mkdir -p "$(dirname "$TICKET")"
+        SPEC="$(dirname "$TICKET")/spec.md"
 
         if [ -z "$ISSUE" ]; then
           ISSUE=$(gh pr view "$PR_NUMBER" --json body --jq .body \

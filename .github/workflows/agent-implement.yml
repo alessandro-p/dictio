@@ -89,7 +89,6 @@ jobs:
         with:
           token: ${{ github.token }}
           path: ${{ runner.temp }}/implement/ticket.md
-          spec-path: ${{ runner.temp }}/implement/spec.md
           issue: ${{ github.event.issue.number }}
 
       - name: Open the branch
@@ -111,7 +110,6 @@ jobs:
         env:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           TICKET: ${{ runner.temp }}/implement/ticket.md
-          SPEC: ${{ runner.temp }}/implement/spec.md
           PR_BODY: ${{ runner.temp }}/implement/pr-body.md
         run: node .github/factory/implement.ts
 

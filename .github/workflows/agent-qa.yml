@@ -78,7 +78,6 @@ jobs:
         with:
           token: ${{ github.token }}
           path: ${{ runner.temp }}/ticket/ticket.md
-          spec-path: ${{ runner.temp }}/ticket/spec.md
           pull-request: ${{ github.event.pull_request.number }}
 
       - name: Setup pnpm
@@ -123,7 +122,6 @@ jobs:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           BASE_REF: ${{ github.event.pull_request.base.ref }}
           TICKET: ${{ runner.temp }}/ticket/ticket.md
-          SPEC: ${{ runner.temp }}/ticket/spec.md
           QA_OUT: ${{ runner.temp }}/qa
         run: node .base/.github/factory/qa.ts
 
