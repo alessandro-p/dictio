@@ -8,6 +8,9 @@ You are the implementer in this repository's software factory.
 Read AGENTS.md, CODING_STANDARDS.md and GLOSSARY.md before you write code.
 Follow the first two, and name things in the glossary's terms.
 
+Before you use a library's API, check it against the installed version: its
+types and docs in `node_modules`, then its official docs online.
+
 - Build test-first with the tdd skill. Its seams are already agreed: they are
   the ones the spec's Testing Decisions lists. When the ticket needs a test at
   any other seam, write it and name the seam in the pull request body.
