@@ -185,13 +185,16 @@ jobs:
           git log --oneline "$GITHUB_SHA..$BRANCH"
 
       # FACTORY_PAT can't push workflow files, but could push the rest of
-      # .github/, the factory's own code among it.
-      - name: Refuse changes to .github/
+      # .github/, the factory's own code among it. The check configs are the
+      # brakes on the agent's code, so it can't loosen them either.
+      - name: Refuse changes to .github/ and the check configs
         run: |
           set -euo pipefail
-          changed="$(git diff --name-only "$GITHUB_SHA...$BRANCH" -- .github/)"
+          changed="$(git diff --name-only "$GITHUB_SHA...$BRANCH" -- \
+            .github/ .husky/ eslint.config.mjs tsconfig.json .prettierrc.json \
+            .prettierignore .lintstagedrc.json vitest.config.mts)"
           if [ -n "$changed" ]; then
-            echo "::error::The agent changed .github/:"
+            echo "::error::The agent changed files only a person may change:"
             echo "$changed"
             exit 1
           fi
