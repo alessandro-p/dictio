@@ -68,6 +68,33 @@ jobs:
           path: ${{ runner.temp }}/review/ticket.md
           pull-request: ${{ github.event.pull_request.number }}
 
+      # So a repeat review checks what changed instead of starting over. Anyone
+      # can write on a public repo, so only this workflow's reviews and replies
+      # by someone on the project count.
+      - name: Fetch the earlier reviews
+        id: earlier
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          reviews="$(mktemp)"
+          comments="$(mktemp)"
+          gh api --paginate --slurp "repos/$GH_REPO/pulls/$PR_NUMBER/reviews" \
+            | jq 'add // [] | map(select(.user.login == "github-actions[bot]"
+                and (.body | startswith("## Standards: "))))' > "$reviews"
+          gh api --paginate --slurp "repos/$GH_REPO/pulls/$PR_NUMBER/comments" \
+            | jq 'add // []' > "$comments"
+          jq -r --slurpfile comments "$comments" '
+            $comments[0] as $all | .[] | .id as $review
+            | "# Review of \(.commit_id)\n\n\(.body)",
+              ($all[] | select(.pull_request_review_id == $review) | .id as $finding
+                | "\n### Finding at `\(.path):\(.line // .original_line)`\n\n\(.body)",
+                  ($all[] | select(.in_reply_to_id == $finding
+                      and (.author_association | IN("OWNER", "MEMBER", "COLLABORATOR")))
+                    | "\n#### Reply by \(.user.login)\n\n\(.body)"))
+          ' "$reviews" > "$RUNNER_TEMP/review/earlier.md"
+          echo "commit=$(jq -r 'last | .commit_id // empty' "$reviews")" >> "$GITHUB_OUTPUT"
+
       - name: Setup pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
@@ -90,6 +117,7 @@ jobs:
         env:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           TICKET: ${{ runner.temp }}/review/ticket.md
+          LAST_REVIEWED: ${{ steps.earlier.outputs.commit }}
           REVIEW_OUT: ${{ runner.temp }}/review.json
         run: node .base/.github/factory/review.ts
 
@@ -102,10 +130,10 @@ jobs:
           gh api --method POST "repos/$GH_REPO/pulls/$PR_NUMBER/reviews" \
             --input "$REVIEW_OUT" --silent
 
-      # The implementer's pull requests get one rework, for the review's findings
-      # and a failed QA report together. After that, or on anyone else's pull
-      # request, a person takes over. With FACTORY_PAT, because a label added
-      # with GITHUB_TOKEN starts no workflow.
+      # The implementer's pull requests get one rework, for the review's blocking
+      # findings and a failed QA report together. After that, or on anyone
+      # else's pull request, a person takes over. With FACTORY_PAT, because a
+      # label added with GITHUB_TOKEN starts no workflow.
       - name: Hand the pull request on
         env:
           GH_TOKEN: ${{ secrets.FACTORY_PAT }}

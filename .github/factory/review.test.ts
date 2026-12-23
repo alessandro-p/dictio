@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { commentableLines, renderReview, type Finding } from "./review";
+import {
+  commentableLines,
+  isPassing,
+  newCommits,
+  renderReview,
+  type Finding,
+} from "./review";
 
 const diff = [
   "diff --git a/src/a.ts b/src/a.ts",
@@ -35,6 +41,7 @@ const diff = [
 
 const finding = (overrides: Partial<Finding>): Finding => ({
   axis: "standards",
+  blocking: true,
   title: "Non-null assertion",
   path: "src/a.ts",
   line: 2,
@@ -122,7 +129,7 @@ describe("renderReview", () => {
     expect(comments).toEqual([]);
   });
 
-  it("requests changes only on the axis with a finding", () => {
+  it("requests changes only on the axis with a blocking finding", () => {
     const { body } = renderReview(
       { ...output, findings: [finding({ axis: "spec" })] },
       commentable,
@@ -145,10 +152,12 @@ describe("renderReview", () => {
         path: "src/a.ts",
         line: 2,
         side: "RIGHT",
-        body: "**Non-null assertion**\n\nBreaks **Handle the missing case**.\n\nReturn early.",
+        body: "**Blocking: Non-null assertion**\n\nBreaks **Handle the missing case**.\n\nReturn early.",
       },
     ]);
-    expect(body).toContain("- **Non-null assertion**, at `src/a.ts:2`");
+    expect(body).toContain(
+      "- **Blocking: Non-null assertion**, at `src/a.ts:2`",
+    );
     expect(body).not.toContain("Return early.");
   });
 
@@ -161,8 +170,22 @@ describe("renderReview", () => {
 
     expect(comments).toEqual([]);
     expect(body).toContain(
-      "- **Non-null assertion**, at `src/a.ts:5`\n\n  Breaks **Handle the missing case**.\n\n  Return early.",
+      "- **Blocking: Non-null assertion**, at `src/a.ts:5`\n\n  Breaks **Handle the missing case**.\n\n  Return early.",
     );
+  });
+
+  it("passes an axis whose findings don't block, and still posts them", () => {
+    const { body, comments } = renderReview(
+      { ...output, findings: [finding({ blocking: false })] },
+      commentable,
+      runUrl,
+    );
+
+    expect(body).toContain("## Standards: PASS");
+    expect(body).toContain(
+      "- **Not blocking: Non-null assertion**, at `src/a.ts:2`",
+    );
+    expect(comments[0]?.body).toMatch(/^\*\*Not blocking: Non-null assertion/);
   });
 
   it("lists an axis's findings as one list", () => {
@@ -176,7 +199,7 @@ describe("renderReview", () => {
     );
 
     expect(body).toContain(
-      "- **One**, at `src/a.ts:2`\n- **Two**, at `src/a.ts:2`\n\n## Spec",
+      "- **Blocking: One**, at `src/a.ts:2`\n- **Blocking: Two**, at `src/a.ts:2`\n\n## Spec",
     );
   });
 
@@ -190,5 +213,27 @@ describe("renderReview", () => {
     expect(body).toContain(
       "could not find\n\n- No rule on file size.\n- Nor on names.",
     );
+  });
+});
+
+describe("isPassing", () => {
+  it.each([
+    ["no findings", [], true],
+    ["none that blocks", [finding({ blocking: false })], true],
+    ["one that blocks", [finding({ blocking: false }), finding({})], false],
+  ])("with %s", (_, findings, passes) => {
+    expect(isPassing(findings)).toBe(passes);
+  });
+});
+
+describe("newCommits", () => {
+  it("leaves out the base branch and what the last review saw", () => {
+    expect(newCommits("main", "abc123", true)).toBe(
+      "HEAD ^origin/main ^abc123",
+    );
+  });
+
+  it("starts over when the branch no longer has the reviewed commit", () => {
+    expect(newCommits("main", "abc123", false)).toBe("HEAD ^origin/main");
   });
 });

@@ -19,10 +19,14 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["axis", "title", "path", "line", "body"],
+        "required": ["axis", "blocking", "title", "path", "line", "body"],
         "properties": {
           "axis": {
             "enum": ["standards", "spec"]
+          },
+          "blocking": {
+            "type": "boolean",
+            "description": "Whether the pull request must change before it can merge."
           },
           "title": {
             "type": "string",

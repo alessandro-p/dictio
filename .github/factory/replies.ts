@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import type { Answer, ReworkOutput } from "./rework.ts";
 import { required } from "./claude.ts";
+import { NOT_BLOCKING } from "./review.ts";
 
 /** A review thread as GitHub's GraphQL API returns it. */
 export type Thread = {
@@ -11,6 +12,7 @@ export type Thread = {
     nodes: {
       fullDatabaseId: string;
       url: string;
+      body: string;
       pullRequestReview: { fullDatabaseId: string } | null;
     }[];
   };
@@ -30,6 +32,8 @@ export const pairAnswers = (
   const findings = threads.flatMap(({ id: threadId, comments }) => {
     const finding = comments.nodes[0];
     if (finding?.pullRequestReview?.fullDatabaseId !== review) return [];
+    // Left for a person, so nobody expects an answer.
+    if (finding.body.startsWith(NOT_BLOCKING)) return [];
     const { fullDatabaseId: id, url } = finding;
     const answer = answers.find((each) => String(each.id) === id);
     const commit = answer?.commit;
@@ -60,7 +64,7 @@ const THREADS = `query($owner: String!, $name: String!, $pr: Int!, $endCursor: S
         nodes {
           id
           comments(first: 1) {
-            nodes { fullDatabaseId url pullRequestReview { fullDatabaseId } }
+            nodes { fullDatabaseId url body pullRequestReview { fullDatabaseId } }
           }
         }
       }

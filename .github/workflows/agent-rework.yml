@@ -105,7 +105,8 @@ jobs:
 
       # Anyone can comment on a public repo, so only a QA report by someone on
       # the project counts. It must be on this commit: an older one may list
-      # what is already fixed. A finding's number is its comment's id.
+      # what is already fixed. A finding's number is its comment's id. The ones
+      # that don't block are for a person.
       - name: Fetch the review and the QA report
         env:
           GH_TOKEN: ${{ github.token }}
@@ -118,7 +119,8 @@ jobs:
             gh api "repos/$GH_REPO/pulls/$PR_NUMBER/reviews/$REVIEW" --jq .body
             gh api --paginate --slurp "repos/$GH_REPO/pulls/$PR_NUMBER/comments" \
               | jq -r --argjson review "$REVIEW" '
-                  add // [] | .[] | select(.pull_request_review_id == $review)
+                  add // [] | .[] | select(.pull_request_review_id == $review
+                      and (.body | startswith("**Not blocking: ") | not))
                   | "\n### Finding \(.id), at `\(.path):\(.line // .original_line)`\n\n\(.body)"'
             printf '\n# QA report\n\n'
             gh api --paginate --slurp "repos/$GH_REPO/issues/$PR_NUMBER/comments" \

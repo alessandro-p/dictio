@@ -4,13 +4,18 @@ import type { Answer } from "./rework";
 
 const SHA = "abcdef1234567890abcdef1234567890abcdef12";
 
-const thread = (id: number, review = "7"): Thread => ({
+const thread = (
+  id: number,
+  review = "7",
+  body = "**Blocking: Missing case**",
+): Thread => ({
   id: `thread-${id}`,
   comments: {
     nodes: [
       {
         fullDatabaseId: String(id),
         url: `https://finding/${id}`,
+        body,
         pullRequestReview: { fullDatabaseId: review },
       },
     ],
@@ -59,6 +64,13 @@ describe("pairAnswers", () => {
       reply: undefined,
       isFixed: false,
     });
+  });
+
+  it("expects no answer to a finding that doesn't block", () => {
+    const optional = thread(2, "7", "**Not blocking: Repeated setup**");
+    const { findings, unmatched } = pair([answer({})], [thread(1), optional]);
+    expect(findings).toMatchObject([{ threadId: "thread-1" }]);
+    expect(unmatched).toEqual([]);
   });
 
   it("leaves another review's thread alone, and still shows the answer", () => {

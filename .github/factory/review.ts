@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fill, required, runClaude } from "./claude.ts";
@@ -12,6 +12,8 @@ type Axis = "standards" | "spec";
 export type Finding = {
   /** The verdict section it belongs to. */
   axis: Axis;
+  /** Whether it fails the review. The others are for a person to weigh. */
+  blocking: boolean;
   /** The problem in a few words, plain text. */
   title: string;
   /** The file, relative to the repository root. */
@@ -28,7 +30,7 @@ export type ReviewOutput = {
   standards: string;
   /** The Spec axis in one or two sentences, or why there is no spec. */
   spec: string;
-  /** Every finding from both axes. None on an axis means it passes. */
+  /** Every finding from both axes. An axis with none that blocks passes. */
   findings: Finding[];
   /** What the reviewer wanted to fail the change for, with no standard to cite. */
   missingRules: string[];
@@ -78,10 +80,19 @@ const indent = (text: string): string =>
     .map((line) => (line ? `  ${line}` : line))
     .join("\n");
 
+/** How a finding that doesn't block starts. agent-rework.yml looks for it too. */
+export const NOT_BLOCKING = "**Not blocking: ";
+
+const heading = ({ blocking, title }: Finding): string =>
+  `${blocking ? "**Blocking: " : NOT_BLOCKING}${title}**`;
+
 const listed = (finding: Finding, inline: boolean): string => {
-  const head = `- **${finding.title}**, at \`${finding.path}:${finding.line}\``;
+  const head = `- ${heading(finding)}, at \`${finding.path}:${finding.line}\``;
   return inline ? head : `${head}\n\n${indent(finding.body)}`;
 };
+
+export const isPassing = (findings: Finding[]): boolean =>
+  !findings.some((finding) => finding.blocking);
 
 export const renderReview = (
   output: ReviewOutput,
@@ -93,7 +104,7 @@ export const renderReview = (
 
   const section = (axis: Axis, summary: string): string => {
     const findings = output.findings.filter((finding) => finding.axis === axis);
-    const verdict = findings.length === 0 ? "PASS" : "CHANGES REQUESTED";
+    const verdict = isPassing(findings) ? "PASS" : "CHANGES REQUESTED";
     const list = findings
       .map((finding) => listed(finding, isInline(finding)))
       .join("\n");
@@ -120,7 +131,7 @@ export const renderReview = (
     path: finding.path,
     line: finding.line,
     side: "RIGHT" as const,
-    body: `**${finding.title}**\n\n${finding.body}`,
+    body: `${heading(finding)}\n\n${finding.body}`,
   }));
 
   return { body: `${body}\n`, comments };
@@ -159,10 +170,37 @@ const claudeArgs = (readDir: string): string[] => [
   readDir,
 ];
 
+/**
+ * The commits to review, as `git log` arguments: none from the base branch, and
+ * none the last review saw. After a force-push that dropped the commit it saw,
+ * they are all new.
+ */
+export const newCommits = (
+  baseRef: string,
+  reviewed: string,
+  isInBranch: boolean,
+): string =>
+  ["HEAD", `^origin/${baseRef}`, ...(isInBranch ? [`^${reviewed}`] : [])].join(
+    " ",
+  );
+
+const isAncestor = (commit: string): boolean =>
+  spawnSync("git", ["merge-base", "--is-ancestor", commit, "HEAD"]).status ===
+  0;
+
 const main = async (): Promise<void> => {
   const baseRef = required("BASE_REF");
   const ticket = required("TICKET");
   const base = join(import.meta.dirname, "..", "..");
+
+  // Empty on the first review.
+  const reviewed = process.env.LAST_REVIEWED;
+  const earlier = reviewed
+    ? fill(readFileSync(join(import.meta.dirname, "re-review.md"), "utf8"), {
+        REVIEWS: join(dirname(ticket), "earlier.md"),
+        NEW_COMMITS: newCommits(baseRef, reviewed, isAncestor(reviewed)),
+      })
+    : "";
 
   const prompt = fill(
     readFileSync(join(base, ".github/factory/review.md"), "utf8"),
@@ -173,6 +211,7 @@ const main = async (): Promise<void> => {
       STANDARDS: join(base, "CODING_STANDARDS.md"),
       TICKET: ticket,
       SPEC: join(dirname(ticket), "spec.md"),
+      EARLIER: earlier,
     },
   );
   const schema = readFileSync(
@@ -206,7 +245,7 @@ const main = async (): Promise<void> => {
   );
   appendFileSync(
     required("GITHUB_OUTPUT"),
-    `passed=${output.findings.length === 0}\n`,
+    `passed=${isPassing(output.findings)}\n`,
   );
 };
 
