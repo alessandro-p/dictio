@@ -13,7 +13,8 @@ pull request does with `git diff origin/{{BASE_REF}}...HEAD`.
 
 - Handle every finding and every failed QA check, and only those. The section
   "Rules this review wanted and could not find" is for people, and
-  so are findings marked "Not blocking": leave them.
+  so are findings labelled `suggestion`, `nitpick`, `question` or `thought`:
+  leave them.
 - Check each finding against the code, and against the installed library where
   it makes a claim about one. When it holds, fix the cause. When it doesn't,
   leave the code and explain why in your answer.

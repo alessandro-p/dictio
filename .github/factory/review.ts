@@ -8,12 +8,15 @@ import { fill, required, runClaude } from "./claude.ts";
 
 type Axis = "standards" | "spec";
 
+/** From https://conventionalcomments.org. */
+type Label = "issue" | "suggestion" | "nitpick" | "question" | "thought";
+
 /** One problem the reviewer found. */
 export type Finding = {
   /** The verdict section it belongs to. */
   axis: Axis;
-  /** Whether it fails the review. The others are for a person to weigh. */
-  blocking: boolean;
+  /** Only an `issue` fails the review. The others are for a person to weigh. */
+  label: Label;
   /** The problem in a few words, plain text. */
   title: string;
   /** The file, relative to the repository root. */
@@ -30,7 +33,7 @@ export type ReviewOutput = {
   standards: string;
   /** The Spec axis in one or two sentences, or why there is no spec. */
   spec: string;
-  /** Every finding from both axes. An axis with none that blocks passes. */
+  /** Every finding from both axes. An axis without an issue passes. */
   findings: Finding[];
   /** What the reviewer wanted to fail the change for, with no standard to cite. */
   missingRules: string[];
@@ -80,11 +83,13 @@ const indent = (text: string): string =>
     .map((line) => (line ? `  ${line}` : line))
     .join("\n");
 
-/** How a finding that doesn't block starts. agent-rework.yml looks for it too. */
-export const NOT_BLOCKING = "**Not blocking: ";
+const heading = ({ label, title }: Finding): string => `**${label}:** ${title}`;
 
-const heading = ({ blocking, title }: Finding): string =>
-  `${blocking ? "**Blocking: " : NOT_BLOCKING}${title}**`;
+/**
+ * A finding with any label but `issue` doesn't block. One without a label is
+ * from an older review, and does. agent-rework.yml has the same pattern.
+ */
+export const OPTIONAL = /^[*][*](?!issue:)[a-z]+:[*][*] /;
 
 const listed = (finding: Finding, inline: boolean): string => {
   const head = `- ${heading(finding)}, at \`${finding.path}:${finding.line}\``;
@@ -92,7 +97,7 @@ const listed = (finding: Finding, inline: boolean): string => {
 };
 
 export const isPassing = (findings: Finding[]): boolean =>
-  !findings.some((finding) => finding.blocking);
+  findings.every((finding) => OPTIONAL.test(heading(finding)));
 
 export const renderReview = (
   output: ReviewOutput,

@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import type { Answer, ReworkOutput } from "./rework.ts";
 import { required } from "./claude.ts";
-import { NOT_BLOCKING } from "./review.ts";
+import { OPTIONAL } from "./review.ts";
 
 /** A review thread as GitHub's GraphQL API returns it. */
 export type Thread = {
@@ -33,7 +33,7 @@ export const pairAnswers = (
     const finding = comments.nodes[0];
     if (finding?.pullRequestReview?.fullDatabaseId !== review) return [];
     // Left for a person, so nobody expects an answer.
-    if (finding.body.startsWith(NOT_BLOCKING)) return [];
+    if (OPTIONAL.test(finding.body)) return [];
     const { fullDatabaseId: id, url } = finding;
     const answer = answers.find((each) => String(each.id) === id);
     const commit = answer?.commit;

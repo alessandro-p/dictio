@@ -1,8 +1,10 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   commentableLines,
   isPassing,
   newCommits,
+  OPTIONAL,
   renderReview,
   type Finding,
 } from "./review";
@@ -41,7 +43,7 @@ const diff = [
 
 const finding = (overrides: Partial<Finding>): Finding => ({
   axis: "standards",
-  blocking: true,
+  label: "issue",
   title: "Non-null assertion",
   path: "src/a.ts",
   line: 2,
@@ -129,7 +131,7 @@ describe("renderReview", () => {
     expect(comments).toEqual([]);
   });
 
-  it("requests changes only on the axis with a blocking finding", () => {
+  it("requests changes only on the axis with an issue", () => {
     const { body } = renderReview(
       { ...output, findings: [finding({ axis: "spec" })] },
       commentable,
@@ -152,12 +154,10 @@ describe("renderReview", () => {
         path: "src/a.ts",
         line: 2,
         side: "RIGHT",
-        body: "**Blocking: Non-null assertion**\n\nBreaks **Handle the missing case**.\n\nReturn early.",
+        body: "**issue:** Non-null assertion\n\nBreaks **Handle the missing case**.\n\nReturn early.",
       },
     ]);
-    expect(body).toContain(
-      "- **Blocking: Non-null assertion**, at `src/a.ts:2`",
-    );
+    expect(body).toContain("- **issue:** Non-null assertion, at `src/a.ts:2`");
     expect(body).not.toContain("Return early.");
   });
 
@@ -170,22 +170,22 @@ describe("renderReview", () => {
 
     expect(comments).toEqual([]);
     expect(body).toContain(
-      "- **Blocking: Non-null assertion**, at `src/a.ts:5`\n\n  Breaks **Handle the missing case**.\n\n  Return early.",
+      "- **issue:** Non-null assertion, at `src/a.ts:5`\n\n  Breaks **Handle the missing case**.\n\n  Return early.",
     );
   });
 
-  it("passes an axis whose findings don't block, and still posts them", () => {
+  it("passes an axis without an issue, and still posts its findings", () => {
     const { body, comments } = renderReview(
-      { ...output, findings: [finding({ blocking: false })] },
+      { ...output, findings: [finding({ label: "nitpick" })] },
       commentable,
       runUrl,
     );
 
     expect(body).toContain("## Standards: PASS");
     expect(body).toContain(
-      "- **Not blocking: Non-null assertion**, at `src/a.ts:2`",
+      "- **nitpick:** Non-null assertion, at `src/a.ts:2`",
     );
-    expect(comments[0]?.body).toMatch(/^\*\*Not blocking: Non-null assertion/);
+    expect(comments[0]?.body).toMatch(/^\*\*nitpick:\*\* Non-null assertion/);
   });
 
   it("lists an axis's findings as one list", () => {
@@ -199,7 +199,7 @@ describe("renderReview", () => {
     );
 
     expect(body).toContain(
-      "- **Blocking: One**, at `src/a.ts:2`\n- **Blocking: Two**, at `src/a.ts:2`\n\n## Spec",
+      "- **issue:** One, at `src/a.ts:2`\n- **issue:** Two, at `src/a.ts:2`\n\n## Spec",
     );
   });
 
@@ -217,12 +217,24 @@ describe("renderReview", () => {
 });
 
 describe("isPassing", () => {
-  it.each([
-    ["no findings", [], true],
-    ["none that blocks", [finding({ blocking: false })], true],
-    ["one that blocks", [finding({ blocking: false }), finding({})], false],
-  ])("with %s", (_, findings, passes) => {
-    expect(isPassing(findings)).toBe(passes);
+  it("passes without findings", () => {
+    expect(isPassing([])).toBe(true);
+  });
+
+  it.each(["suggestion", "nitpick", "question", "thought"] as const)(
+    "passes with a %s, unless there is an issue too",
+    (label) => {
+      expect(isPassing([finding({ label })])).toBe(true);
+      expect(isPassing([finding({ label }), finding({})])).toBe(false);
+    },
+  );
+});
+
+describe("OPTIONAL", () => {
+  it("is the pattern the rework workflow uses", () => {
+    expect(
+      readFileSync(".github/workflows/agent-rework.yml", "utf8"),
+    ).toContain(`test("${OPTIONAL.source}")`);
   });
 });
 

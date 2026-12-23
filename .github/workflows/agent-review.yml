@@ -130,10 +130,10 @@ jobs:
           gh api --method POST "repos/$GH_REPO/pulls/$PR_NUMBER/reviews" \
             --input "$REVIEW_OUT" --silent
 
-      # The implementer's pull requests get one rework, for the review's blocking
-      # findings and a failed QA report together. After that, or on anyone
-      # else's pull request, a person takes over. With FACTORY_PAT, because a
-      # label added with GITHUB_TOKEN starts no workflow.
+      # The implementer's pull requests get one rework, for the findings
+      # labelled `issue` and a failed QA report together. After that, or on
+      # anyone else's pull request, a person takes over. With FACTORY_PAT,
+      # because a label added with GITHUB_TOKEN starts no workflow.
       - name: Hand the pull request on
         env:
           GH_TOKEN: ${{ secrets.FACTORY_PAT }}

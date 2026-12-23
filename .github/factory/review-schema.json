@@ -19,14 +19,14 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["axis", "blocking", "title", "path", "line", "body"],
+        "required": ["axis", "label", "title", "path", "line", "body"],
         "properties": {
           "axis": {
             "enum": ["standards", "spec"]
           },
-          "blocking": {
-            "type": "boolean",
-            "description": "Whether the pull request must change before it can merge."
+          "label": {
+            "enum": ["issue", "suggestion", "nitpick", "question", "thought"],
+            "description": "The kind of comment. Only an issue blocks."
           },
           "title": {
             "type": "string",

@@ -7,7 +7,7 @@ const SHA = "abcdef1234567890abcdef1234567890abcdef12";
 const thread = (
   id: number,
   review = "7",
-  body = "**Blocking: Missing case**",
+  body = "**issue:** Missing case",
 ): Thread => ({
   id: `thread-${id}`,
   comments: {
@@ -66,11 +66,16 @@ describe("pairAnswers", () => {
     });
   });
 
-  it("expects no answer to a finding that doesn't block", () => {
-    const optional = thread(2, "7", "**Not blocking: Repeated setup**");
+  it("expects no answer to a finding that isn't an issue", () => {
+    const optional = thread(2, "7", "**suggestion:** Repeated setup");
     const { findings, unmatched } = pair([answer({})], [thread(1), optional]);
     expect(findings).toMatchObject([{ threadId: "thread-1" }]);
     expect(unmatched).toEqual([]);
+  });
+
+  it("expects an answer to a finding from before there were labels", () => {
+    const { findings } = pair([], [thread(1, "7", "**Missing case**\n\nWhy.")]);
+    expect(findings).toHaveLength(1);
   });
 
   it("leaves another review's thread alone, and still shows the answer", () => {
