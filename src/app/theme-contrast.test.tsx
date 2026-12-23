@@ -64,7 +64,15 @@ function colour(theme: Theme, name: string): Colour {
 /** A label wrapped around a field, when the field inside has focus. */
 const CHOICE_FOCUS = "has-[>[data-slot=field]]:has-[:focus-visible]";
 
-type State = "hover" | "focus-visible" | "aria-invalid" | typeof CHOICE_FOCUS;
+/** An invalid control that has focus: the classes of both states apply too. */
+const INVALID_FOCUS = "aria-invalid:focus-visible";
+
+type State =
+  | "hover"
+  | "focus-visible"
+  | "aria-invalid"
+  | typeof INVALID_FOCUS
+  | typeof CHOICE_FOCUS;
 
 /**
  * The colour a component's own classes give one part of it. In the dark theme
@@ -77,11 +85,18 @@ function colourClass(
   state?: State,
 ) {
   const classes = className.split(/\s+/);
+  // Strongest first, as Tailwind orders them.
+  const states =
+    state === INVALID_FOCUS
+      ? [state, "aria-invalid", "focus-visible"]
+      : state
+        ? [state]
+        : [];
   const prefixes = [
     ...(theme === "dark"
-      ? [...(state ? [`dark:${state}:`] : []), "dark:"]
+      ? [...states.map((each) => `dark:${each}:`), "dark:"]
       : []),
-    ...(state ? [`${state}:`] : []),
+    ...states.map((each) => `${each}:`),
     "",
   ];
   for (const prefix of prefixes) {
@@ -199,11 +214,19 @@ describe.each(["light", "dark"] as const)("in the %s theme", (theme) => {
       const border = colourClass(className, "border", theme, "focus-visible");
       expect(border).not.toBe(colourClass(className, "border", theme));
       const ring = colourClass(className, "ring", theme, "focus-visible");
+      const invalidRing = colourClass(className, "ring", theme, INVALID_FOCUS);
+      expect(invalidRing).not.toBe(
+        colourClass(className, "ring", theme, "aria-invalid"),
+      );
       expectContrast(
         CONTROL,
         pairs(
           theme,
-          [border ?? "transparent", ring ?? "transparent"],
+          [
+            border ?? "transparent",
+            ring ?? "transparent",
+            invalidRing ?? "transparent",
+          ],
           [...PAGE, ...TINTS],
         ),
       );
@@ -219,7 +242,9 @@ describe.each(["light", "dark"] as const)("in the %s theme", (theme) => {
 
     expectContrast(
       CONTROL,
-      ([undefined, "focus-visible", "aria-invalid"] as const).flatMap((state) =>
+      (
+        [undefined, "focus-visible", "aria-invalid", INVALID_FOCUS] as const
+      ).flatMap((state) =>
         pairs(
           theme,
           [colourClass(className, "border", theme, state) ?? "transparent"],
@@ -227,8 +252,20 @@ describe.each(["light", "dark"] as const)("in the %s theme", (theme) => {
         ),
       ),
     );
-    const ring = colourClass(className, "ring", theme, "focus-visible");
-    expectContrast(CONTROL, pairs(theme, [ring ?? "transparent"], PAGE));
+    // Focus has to show on an invalid field too.
+    expect(colourClass(className, "ring", theme, INVALID_FOCUS)).not.toBe(
+      colourClass(className, "ring", theme, "aria-invalid"),
+    );
+    expectContrast(
+      CONTROL,
+      (["focus-visible", INVALID_FOCUS] as const).flatMap((state) =>
+        pairs(
+          theme,
+          [colourClass(className, "ring", theme, state) ?? "transparent"],
+          PAGE,
+        ),
+      ),
+    );
     // Without a colour of its own, the text of an invalid field is red.
     const text = colourClass(className, "text", theme) ?? "destructive";
     expectContrast(
