@@ -30,6 +30,13 @@ their logic in plain functions and test those.
 
 _Why:_ a test that passes either way is coverage without a brake.
 
+## Failure paths are tested from a realistic state
+
+When code relies on a library's events, default handlers or reopening, check
+what the library does by default, and test what happens after the failure, not
+only the message it shows. Start from the state a real user would have: a
+database with tables and data, not an empty one.
+
 ## Server Components by default; `"use client"` at the leaf
 
 Pages and layouts stay Server Components. Add `"use client"` only to the small

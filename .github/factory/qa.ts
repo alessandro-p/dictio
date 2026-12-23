@@ -1,4 +1,11 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname, join } from "node:path";
 import { fill, required, runClaude } from "./claude.ts";
 
@@ -30,11 +37,16 @@ export type QaOutput = {
   screenshots: Screenshot[];
 };
 
-/** The comment body. Images link to `shots/<file>`, which `gh --attach` uploads. */
+/**
+ * The comment body. It names the commit, which is how the review workflow finds
+ * the report on the code it reviewed. Images link to `shots/<file>`, which
+ * `gh --attach` uploads.
+ */
 export const renderQa = (
   output: QaOutput,
   isSaved: (file: string) => boolean,
   runUrl: string,
+  commit: string,
 ): string => {
   const verdict = output.checks.every((check) => check.passed)
     ? "PASS"
@@ -62,9 +74,23 @@ export const renderQa = (
 
   sections.push(
     "---",
-    `Tested by the QA workflow ([logs](${runUrl})). It ran the pull request's build in a browser.`,
+    `Tested by the QA workflow ([logs](${runUrl})). It ran the build of ${commit} in a browser.`,
   );
   return `${sections.join("\n\n")}\n`;
+};
+
+/**
+ * Deletes what the report doesn't list. The schema caps the list at ten, but
+ * the tester can save more, and the workflow attaches every file it finds.
+ */
+export const removeUnlisted = (
+  shots: string,
+  screenshots: Screenshot[],
+): void => {
+  const listed = new Set(screenshots.map(({ file }) => file));
+  for (const file of readdirSync(shots)) {
+    if (!listed.has(file)) rmSync(join(shots, file), { recursive: true });
+  }
 };
 
 // A full model name is a fixed snapshot; an alias moves to newer models.
@@ -127,12 +153,14 @@ const main = async (): Promise<void> => {
     args: claudeArgs([dirname(ticket), shots]),
     prompt,
   })) as QaOutput;
+  removeUnlisted(shots, output.screenshots);
   writeFileSync(
     join(out, "comment.md"),
     renderQa(
       output,
       (file) => existsSync(join(shots, file)),
       required("RUN_URL"),
+      required("HEAD_SHA"),
     ),
   );
 };
