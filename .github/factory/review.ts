@@ -159,7 +159,7 @@ const claudeArgs = (readDir: string): string[] => [
   readDir,
 ];
 
-const main = (): void => {
+const main = async (): Promise<void> => {
   const baseRef = required("BASE_REF");
   const ticket = required("TICKET");
   const base = join(import.meta.dirname, "..", "..");
@@ -180,12 +180,12 @@ const main = (): void => {
     "utf8",
   );
 
-  const output = runClaude({
+  const output = (await runClaude({
     model: MODEL,
     schema,
     args: claudeArgs(dirname(ticket)),
     prompt,
-  }) as ReviewOutput;
+  })) as ReviewOutput;
 
   const diff = execFileSync("git", ["diff", `origin/${baseRef}...HEAD`], {
     encoding: "utf8",
@@ -206,4 +206,4 @@ const main = (): void => {
   );
 };
 
-if (import.meta.main) main();
+if (import.meta.main) await main();
