@@ -40,7 +40,7 @@ export function NewGlossaryForm() {
   return (
     <form aria-labelledby={headingId} onSubmit={handleSubmit} noValidate>
       <FieldGroup>
-        <h2 id={headingId} className="text-lg font-semibold">
+        <h2 id={headingId} className="text-lg">
           New glossary
         </h2>
         <FormField label="Name" error={errors.name}>

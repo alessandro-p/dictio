@@ -13,8 +13,7 @@ import {
 import { seedDatabase } from "@/test/seed-database";
 
 vi.mock("next/font/google", () => ({
-  Geist: () => ({ variable: "font-sans" }),
-  Geist_Mono: () => ({ variable: "font-mono" }),
+  Nunito: () => ({ variable: "font-sans" }),
 }));
 
 const reload = vi.fn();
