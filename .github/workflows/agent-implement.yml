@@ -189,31 +189,11 @@ jobs:
           git fetch "$RUNNER_TEMP/implement/commits.bundle" "$BRANCH:$BRANCH"
           git log --oneline "$GITHUB_SHA..$BRANCH"
 
-      # FACTORY_PAT can't push workflow files, but could push the rest of
-      # .github/, the factory's own code among it. The check configs are the
-      # brakes on the agent's code, so it can't loosen them either, or add one
-      # that takes precedence. package.json holds the check scripts, so only its
-      # dependencies may change.
       - name: Refuse changes to .github/ and the check configs
-        run: |
-          set -euo pipefail
-          changed="$(git diff --name-only "$GITHUB_SHA...$BRANCH" -- \
-            .github/ .husky/ scripts/actionlint.sh tsconfig.json \
-            'eslint.config.*' 'vitest.config.*' \
-            ':(glob)**/.prettierrc*' 'prettier.config.*' .prettierignore \
-            '.lintstagedrc*' 'lint-staged.config.*')"
-          # package.json without its dependencies, keys sorted.
-          settings() {
-            git show "$1:package.json" | jq -S 'del(.dependencies, .devDependencies)'
-          }
-          if [ "$(settings "$GITHUB_SHA")" != "$(settings "$BRANCH")" ]; then
-            changed="$changed"$'\n'"package.json (more than its dependencies)"
-          fi
-          if [ -n "$changed" ]; then
-            echo "::error::The agent changed files only a person may change:"
-            echo "$changed"
-            exit 1
-          fi
+        uses: ./.github/actions/refuse-changes
+        with:
+          base: ${{ github.sha }}
+          head: ${{ env.BRANCH }}
 
       - name: Push
         run: |

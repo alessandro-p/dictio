@@ -1,0 +1,40 @@
+import { readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fill, required, runClaude } from "./claude.ts";
+import { builderArgs, MODEL } from "./implement.ts";
+
+// This mirrors rework-schema.json. Change one, change the other.
+type ReworkOutput = {
+  /** The pull request comment, in Markdown. */
+  report: string;
+};
+
+const main = async (): Promise<void> => {
+  const ticket = required("TICKET");
+  const prompt = fill(
+    readFileSync(join(import.meta.dirname, "rework.md"), "utf8"),
+    {
+      PR_NUMBER: required("PR_NUMBER"),
+      BASE_REF: required("BASE_REF"),
+      REPORTS: required("REPORTS"),
+      TICKET: ticket,
+      SPEC: join(dirname(ticket), "spec.md"),
+    },
+  );
+  const schema = readFileSync(
+    join(import.meta.dirname, "rework-schema.json"),
+    "utf8",
+  );
+
+  const output = (await runClaude({
+    model: MODEL,
+    schema,
+    args: builderArgs(dirname(ticket)),
+    prompt,
+  })) as ReworkOutput;
+  // In the log too, so a run that commits nothing still says why.
+  console.log(output.report);
+  writeFileSync(required("REPORT"), output.report);
+};
+
+if (import.meta.main) await main();

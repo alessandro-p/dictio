@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fill, required, runClaude } from "./claude.ts";
 
@@ -203,6 +203,10 @@ const main = async (): Promise<void> => {
       event: "COMMENT",
       ...review,
     }),
+  );
+  appendFileSync(
+    required("GITHUB_OUTPUT"),
+    `passed=${output.findings.length === 0}\n`,
   );
 };
 

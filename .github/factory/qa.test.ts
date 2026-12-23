@@ -12,7 +12,7 @@ const output = (overrides: Partial<QaOutput>): QaOutput => ({
 });
 
 const render = (qa: QaOutput, saved: string[] = []) =>
-  renderQa(qa, (file) => saved.includes(file), "https://run");
+  renderQa(qa, (file) => saved.includes(file), "https://run", "abc123");
 
 describe("renderQa", () => {
   it("passes when every check passed", () => {
@@ -55,6 +55,10 @@ describe("renderQa", () => {
     expect(body).not.toContain("## Screenshots");
     expect(body).not.toContain("shots/gone.png");
     expect(body).toContain("never saved: `gone.png`.");
+  });
+
+  it("names the commit it tested", () => {
+    expect(render(output({}))).toContain("the build of abc123");
   });
 
   it("links the run's logs", () => {

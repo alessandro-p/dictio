@@ -1,0 +1,12 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["report"],
+  "properties": {
+    "report": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The pull request comment, in Markdown: what you did about each finding."
+    }
+  }
+}
