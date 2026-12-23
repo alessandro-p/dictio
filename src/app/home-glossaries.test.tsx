@@ -6,11 +6,16 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import userEvent, { type UserEvent } from "@testing-library/user-event";
+import userEvent from "@testing-library/user-event";
 import { Activity } from "react";
 import { expect, test, vi } from "vitest";
 
 import { expectNoAxeViolations } from "@/test/axe";
+import {
+  fillNewGlossary,
+  glossaryNames,
+  submitNewGlossary,
+} from "@/test/new-glossary";
 
 async function openHome() {
   const { HomeGlossaries } = await import("./home-glossaries");
@@ -28,35 +33,6 @@ async function openHome() {
 async function openAnotherTab() {
   vi.resetModules();
   return import("@/lib/storage");
-}
-
-function glossaryNames() {
-  return screen
-    .queryAllByRole("listitem")
-    .map((card) => within(card).getByRole("heading").textContent);
-}
-
-type FormValues = { name?: string; first?: string; destination?: string };
-
-async function fillNewGlossary(user: UserEvent, values: FormValues) {
-  const name = screen.getByLabelText("Name");
-  await user.clear(name);
-  if (values.name) await user.type(name, values.name);
-  if (values.first)
-    await user.selectOptions(
-      screen.getByLabelText("First language"),
-      values.first,
-    );
-  if (values.destination)
-    await user.selectOptions(
-      screen.getByLabelText("Destination language"),
-      values.destination,
-    );
-}
-
-async function submitNewGlossary(user: UserEvent, values: FormValues) {
-  await fillNewGlossary(user, values);
-  await user.click(screen.getByRole("button", { name: "Create glossary" }));
 }
 
 test("a person creates a glossary and sees it on home", async () => {

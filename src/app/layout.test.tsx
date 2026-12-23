@@ -1,10 +1,15 @@
-import { render, screen, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { Dexie } from "dexie";
 import { forceCloseDatabase } from "fake-indexeddb";
 import { beforeEach, expect, test, vi } from "vitest";
 
 import { expectNoAxeViolations } from "@/test/axe";
+import {
+  fillNewGlossary,
+  glossaryNames,
+  submitNewGlossary,
+} from "@/test/new-glossary";
 
 vi.mock("next/font/google", () => ({
   Geist: () => ({ variable: "font-sans" }),
@@ -135,17 +140,36 @@ test("a browser that can't store data gets a notice that blocks dictio", async (
   expectHomeStillLoading();
 });
 
+const italianToEnglish = { first: "Italian", destination: "English" };
+
+/** Home, listing a glossary the person has already saved. */
+async function openDictioWithAGlossary(user: UserEvent) {
+  await openDictio();
+  await screen.findByRole("form", { name: "New glossary" });
+  await submitNewGlossary(user, { name: "Trip to Rome", ...italianToEnglish });
+  await waitFor(() => expect(glossaryNames()).toEqual(["Trip to Rome"]));
+}
+
+test("a dropped connection is reopened, and the next glossary is saved", async () => {
+  const user = userEvent.setup();
+  const open = vi.spyOn(indexedDB, "open");
+  await openDictioWithAGlossary(user);
+
+  dropConnection(open.mock.results.at(-1)?.value);
+  await submitNewGlossary(user, { name: "Verbs", ...italianToEnglish });
+
+  await waitFor(() =>
+    expect(glossaryNames()).toEqual(["Trip to Rome", "Verbs"]),
+  );
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+});
+
 test("a dropped connection that can't be reopened gets the same notice", async () => {
   const user = userEvent.setup();
   const open = vi.spyOn(indexedDB, "open");
   await openDictio();
   await screen.findByRole("form", { name: "New glossary" });
-  await user.type(screen.getByLabelText("Name"), "Trip to Rome");
-  await user.selectOptions(screen.getByLabelText("First language"), "Italian");
-  await user.selectOptions(
-    screen.getByLabelText("Destination language"),
-    "English",
-  );
+  await fillNewGlossary(user, { name: "Trip to Rome", ...italianToEnglish });
 
   dropConnection(open.mock.results.at(-1)?.value);
   open.mockImplementation(() => {
@@ -198,15 +222,18 @@ test("a blocked tab doesn't reopen the database when the newer dictio writes to 
 });
 
 test("deleting the database, as from devtools, doesn't block dictio", async () => {
-  await openDictio();
-  await screen.findByRole("form", { name: "New glossary" });
+  const user = userEvent.setup();
+  await openDictioWithAGlossary(user);
 
   await new Promise((resolve, reject) => {
     const request = indexedDB.deleteDatabase("dictio");
     request.onsuccess = resolve;
     request.onerror = () => reject(request.error);
   });
+  await submitNewGlossary(user, { name: "Verbs", ...italianToEnglish });
 
+  // The database is made again, without what was in the deleted one.
+  await waitFor(() => expect(glossaryNames()).toEqual(["Verbs"]));
   expect(screen.queryByRole("alertdialog")).toBeNull();
 });
 
