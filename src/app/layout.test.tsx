@@ -2,7 +2,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { Dexie } from "dexie";
 import { forceCloseDatabase } from "fake-indexeddb";
-import { beforeEach, expect, test, vi } from "vitest";
+import { beforeEach, expect, test, vi, type MockInstance } from "vitest";
 
 import { expectNoAxeViolations } from "@/test/axe";
 import {
@@ -140,7 +140,7 @@ test("a dropped connection is reopened, and the next glossary is saved", async (
   const open = vi.spyOn(indexedDB, "open");
   await openDictioWithAGlossary(user);
 
-  dropConnection(open.mock.results.at(-1)?.value);
+  dropConnections(open);
   await submitNewGlossary(user, { name: "Verbs", ...italianToEnglish });
 
   await waitFor(() =>
@@ -156,7 +156,7 @@ test("a dropped connection that can't be reopened gets the same notice", async (
   await screen.findByRole("form", { name: "New glossary" });
   await fillNewGlossary(user, { name: "Trip to Rome", ...italianToEnglish });
 
-  dropConnection(open.mock.results.at(-1)?.value);
+  dropConnections(open);
   open.mockImplementation(() => {
     throw new DOMException("Storage is gone", "UnknownError");
   });
@@ -165,17 +165,51 @@ test("a dropped connection that can't be reopened gets the same notice", async (
   await expectBlockingNotice("dictio can't store data in this browser.");
 });
 
+test("a connection dropped after a save that began while the database was opening gets the same notice", async () => {
+  const user = userEvent.setup();
+  const { createGlossary } = await import("@/lib/storage");
+  const realOpen = indexedDB.open.bind(indexedDB);
+  let save: ReturnType<typeof createGlossary> | undefined;
+  const open = vi
+    .spyOn(indexedDB, "open")
+    .mockImplementation((name, version) => {
+      // dictio has looked at the stored version, and now asks for its own.
+      // A save that starts now looks at the stored version again.
+      if (version !== undefined) {
+        save ??= Promise.resolve().then(() =>
+          createGlossary({
+            name: "Trip to Rome",
+            firstLanguage: "it",
+            destinationLanguage: "en",
+          }),
+        );
+      }
+      return realOpen(name, version);
+    });
+  await openDictio();
+  await waitFor(() => expect(glossaryNames()).toEqual(["Trip to Rome"]));
+  expect(await save).toMatchObject({ ok: true });
+
+  dropConnections(open);
+  open.mockImplementation(() => {
+    throw new DOMException("Storage is gone", "UnknownError");
+  });
+  await submitNewGlossary(user, { name: "Verbs", ...italianToEnglish });
+
+  await expectBlockingNotice("dictio can't store data in this browser.");
+});
+
 test("a read that fails after home has loaded gets the same notice", async () => {
   const user = userEvent.setup();
   const open = vi.spyOn(indexedDB, "open");
   await openDictioWithAGlossary(user);
-  const connection: IDBDatabase = open.mock.results.at(-1)?.value.result;
+  const connections = openedConnections(open);
   const otherTab = new Dexie("dictio");
   await otherTab.open();
 
   // Closed without the "close" event, so Dexie only finds out when the next
   // read fails, and then reopens the database itself.
-  connection.close();
+  connections.forEach((connection) => connection.close());
   open.mockImplementation(() => {
     throw new DOMException("Storage is gone", "UnknownError");
   });
@@ -208,11 +242,25 @@ test("a read that is only aborted doesn't block dictio", async () => {
   expectHomeStillLoading();
 });
 
-/** Closes a connection the way a browser does when it takes storage away. */
-function dropConnection(request: IDBOpenDBRequest) {
-  forceCloseDatabase(
-    request.result as unknown as Parameters<typeof forceCloseDatabase>[0],
-  );
+/**
+ * Every connection dictio has opened. The one it reads and writes with isn't
+ * always the last: a read or write that starts while the database is opening
+ * makes a connection of its own, to look at the stored version.
+ */
+function openedConnections(open: MockInstance<IDBFactory["open"]>) {
+  return open.mock.results.flatMap(({ type, value }) => {
+    // No result: looking at the version of a database that doesn't exist yet.
+    return type === "return" && value.result ? [value.result] : [];
+  });
+}
+
+/** Closes dictio's connections as a browser does when it takes storage away. */
+function dropConnections(open: MockInstance<IDBFactory["open"]>) {
+  for (const connection of openedConnections(open)) {
+    forceCloseDatabase(
+      connection as unknown as Parameters<typeof forceCloseDatabase>[0],
+    );
+  }
 }
 
 test("a tab left open while another one upgrades the database is blocked, keeping what was typed", async () => {
