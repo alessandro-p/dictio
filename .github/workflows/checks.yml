@@ -41,8 +41,10 @@ jobs:
       - name: Build
         run: pnpm build
 
+      # Without --with-deps: the runner already has the libraries, and the fonts
+      # it would add come from a slow mirror.
       - name: Install Chromium
-        run: pnpm exec playwright install --with-deps --only-shell chromium
+        run: pnpm exec playwright install --only-shell chromium
 
       - name: Browser tests
         run: pnpm test:browser
