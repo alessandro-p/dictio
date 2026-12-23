@@ -299,11 +299,14 @@ jobs:
           {
             printf '## Rework\n\n'
             jq -r .summary "$RUNNER_TEMP/rework/report.json"
-            if [ -s "$unposted" ]; then
-              printf '\nAnswers that could not be posted in a thread:\n\n'
+            # No file: the step above failed before it could finish.
+            if [ ! -f "$unposted" ]; then
+              printf '\nPosting the answers failed, so some may be missing ([logs](%s)).\n' "$RUN_URL"
+            elif [ -s "$unposted" ]; then
+              printf '\nNot answered in a thread:\n\n'
               cat "$unposted"
             fi
-            printf '\n---\n\nReworked by the rework workflow ([logs](%s)).\n' "$RUN_URL"
+            printf '\n\n---\n\nReworked by the rework workflow ([logs](%s)).\n' "$RUN_URL"
           } > "$report"
           gh pr comment "$PR_NUMBER" --body-file "$report"
           gh pr edit "$PR_NUMBER" --add-label agent:reworked
