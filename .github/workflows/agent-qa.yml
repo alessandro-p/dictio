@@ -1,7 +1,8 @@
 name: Agent QA
 
 # Someone puts the `agent:qa` label on a pull request. The implement workflow
-# does, on every pull request it opens.
+# does, on every pull request it opens. Once the report is posted, or the run
+# has failed, the pull request goes to the reviewer.
 #
 # `qa` builds and runs the pull request's code, which can read every secret its
 # job holds, so it holds only the Claude token, and only in the agent's step.
@@ -188,3 +189,10 @@ jobs:
         run: |
           gh pr comment "$PR_NUMBER" --body \
             "The QA run failed before posting a report ([logs]($RUN_URL)). Add \`agent:qa\` again to retry."
+
+      # Last, so both verdicts are in when the review ends. A failed QA run
+      # still gets its review. With FACTORY_PAT, because a label added with
+      # GITHUB_TOKEN starts no workflow.
+      - name: Hand the pull request to the reviewer
+        if: ${{ !cancelled() }}
+        run: gh pr edit "$PR_NUMBER" --add-label agent:review
