@@ -1,13 +1,15 @@
-import { Button } from "@/components/ui/button";
+import { Suspense } from "react";
+
+import { HomeGlossaries } from "./home-glossaries";
+import { HomeSkeleton } from "./home-skeleton";
 
 export default function Home() {
   return (
-    <main className="flex flex-1 flex-col items-center justify-center gap-6 p-8">
+    <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-6 p-4">
       <h1 className="text-4xl font-semibold tracking-tight">dictio</h1>
-      <p className="text-muted-foreground">
-        Next.js + TypeScript + Tailwind + shadcn/ui
-      </p>
-      <Button>Get started</Button>
+      <Suspense fallback={<HomeSkeleton />}>
+        <HomeGlossaries />
+      </Suspense>
     </main>
   );
 }

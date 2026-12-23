@@ -1,25 +1,129 @@
-import { render, screen } from "@testing-library/react";
-import { expect, test, vi } from "vitest";
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, expect, test, vi } from "vitest";
 
-import RootLayout from "./layout";
+import { expectNoAxeViolations } from "@/test/axe";
 
 vi.mock("next/font/google", () => ({
   Geist: () => ({ variable: "font-sans" }),
   Geist_Mono: () => ({ variable: "font-mono" }),
 }));
 
-test("the root layout shows a banner that can't be dismissed", () => {
+const reload = vi.fn();
+
+beforeEach(() => {
+  reload.mockClear();
+  // jsdom can't navigate, and its own location.reload can't be replaced.
+  vi.stubGlobal("location", { href: "http://localhost:3000/", reload });
+});
+
+async function openDictio() {
+  const { default: RootLayout } = await import("./layout");
+  const { HomeGlossaries } = await import("./home-glossaries");
   render(
     <RootLayout params={Promise.resolve({})}>
-      <main>page content</main>
+      <main>
+        <HomeGlossaries />
+      </main>
     </RootLayout>,
-    { container: document.documentElement },
+    { container: document },
   );
+}
+
+/** Another tab running a newer dictio, whose database version is higher. */
+function upgradeDatabaseInAnotherTab() {
+  return new Promise<void>((resolve, reject) => {
+    const request = indexedDB.open("dictio", 1000);
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => {
+      request.result.close();
+      resolve();
+    };
+  });
+}
+
+async function expectBlockingNotice(message: string) {
+  const notice = await screen.findByRole("alertdialog", { name: message });
+  // What's behind a modal dialog is hidden from everyone.
+  expect(screen.queryByRole("main")).toBeNull();
+  await expectNoAxeViolations();
+
+  const user = userEvent.setup();
+  await user.keyboard("{Escape}");
+  expect(notice.isConnected).toBe(true);
+  expect(reload).not.toHaveBeenCalled();
+
+  await user.click(screen.getByRole("button", { name: "Reload" }));
+  expect(reload).toHaveBeenCalledOnce();
+}
+
+/** Behind the notice, a read that can't finish leaves home as it was. */
+function expectHomeStillLoading() {
+  expect(screen.getByRole("status", { hidden: true }).textContent).toBe(
+    "Loading your glossaries…",
+  );
+}
+
+test("the root layout shows a banner that can't be dismissed", async () => {
+  await openDictio();
 
   const banner = screen.getByRole("alert");
-  expect(banner.textContent).toContain("Experimental playground");
-  expect(banner.textContent).toContain("only in this browser");
-  expect(banner.textContent).toContain("may be lost");
-  expect(screen.getByText("page content")).toBeTruthy();
-  expect(screen.queryByRole("button")).toBeNull();
+  expect(banner.textContent).toBe(
+    "Experimental playground: your data stays in this browser and can be lost. About your data",
+  );
+  expect(
+    screen.getByRole("link", { name: "About your data" }).getAttribute("href"),
+  ).toBe("/settings");
+  expect(within(banner).queryByRole("button")).toBeNull();
+  expect(
+    await screen.findByRole("form", { name: "New glossary" }),
+  ).toBeTruthy();
+  await expectNoAxeViolations();
+});
+
+test("a browser that can't store data gets a notice that blocks dictio", async () => {
+  vi.spyOn(indexedDB, "open").mockImplementation(() => {
+    throw new DOMException("Storage is blocked", "SecurityError");
+  });
+
+  await openDictio();
+
+  await expectBlockingNotice("dictio can't store data in this browser.");
+  expectHomeStillLoading();
+});
+
+test("a tab left open while another one upgrades the database is blocked, keeping what was typed", async () => {
+  const user = userEvent.setup();
+  await openDictio();
+  await screen.findByRole("form", { name: "New glossary" });
+  const name = screen.getByLabelText<HTMLInputElement>("Name");
+  await user.type(name, "Half-typed");
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+
+  await upgradeDatabaseInAnotherTab();
+
+  await expectBlockingNotice(
+    "dictio was updated in another tab. Reload to keep going.",
+  );
+  expect(name.isConnected).toBe(true);
+  expect(name.value).toBe("Half-typed");
+});
+
+test("a tab running older code than the database is blocked, and writes nothing", async () => {
+  await upgradeDatabaseInAnotherTab();
+
+  await openDictio();
+
+  await expectBlockingNotice(
+    "dictio was updated in another tab. Reload to keep going.",
+  );
+  expectHomeStillLoading();
+  const { createGlossary } = await import("@/lib/storage");
+  expect(
+    await createGlossary({
+      name: "Trip to Rome",
+      firstLanguage: "it",
+      destinationLanguage: "en",
+    }),
+  ).toEqual({ ok: false, error: "storage-failed" });
 });
