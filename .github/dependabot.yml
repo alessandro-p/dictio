@@ -11,6 +11,9 @@ updates:
     groups:
       npm:
         patterns: ["*"]
+        # Each major gets its own pull request, so one that breaks the checks
+        # doesn't hold the others back.
+        update-types: ["minor", "patch"]
 
   - package-ecosystem: github-actions
     directory: /
