@@ -1,10 +1,9 @@
-name: Agent QA
+name: Agent screenshots
 
-# Someone puts the `agent:qa` label on a pull request. The implement workflow
-# does, on every pull request it opens. Once the report is posted, or the run
-# has failed, the pull request goes to the reviewer.
+# A person puts the `agent:screenshots` label on a pull request to see what it
+# changes on screen. Nothing else waits for the result.
 #
-# `qa` builds and runs the pull request's code, which can read every secret its
+# `capture` builds and runs the pull request's code, which can read every secret its
 # job holds, so it holds only the Claude token, and only in the agent's step.
 # FACTORY_PAT exists only in `post`, which runs nothing from the pull request.
 
@@ -14,10 +13,10 @@ on:
 
 permissions: {}
 
-# Every label fires this workflow; only `agent:qa` shares a group, so labelling
-# a pull request under test with anything else cancels nothing.
+# Every label fires this workflow; only `agent:screenshots` shares a group,
+# so any other label cancels nothing.
 concurrency:
-  group: ${{ github.event.label.name == 'agent:qa' && format('agent-qa-{0}', github.event.pull_request.number) || format('ignore-{0}', github.run_id) }}
+  group: ${{ github.event.label.name == 'agent:screenshots' && format('agent-screenshots-{0}', github.event.pull_request.number) || format('ignore-{0}', github.run_id) }}
   cancel-in-progress: true
 
 env:
@@ -28,7 +27,7 @@ env:
 jobs:
   start:
     if: >-
-      github.event.label.name == 'agent:qa' &&
+      github.event.label.name == 'agent:screenshots' &&
       github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -39,9 +38,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         # Removed now, so adding it again is how you retry.
-        run: gh pr edit "$PR_NUMBER" --remove-label agent:qa
+        run: gh pr edit "$PR_NUMBER" --remove-label agent:screenshots
 
-  qa:
+  capture:
     needs: start
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -59,9 +58,9 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      # The tester's prompt, code and actions come from the base branch, so a
-      # pull request can't change the testing of itself.
-      - name: Checkout the tester from the base branch
+      # The agent's prompt, code and actions come from the base branch, so a
+      # pull request can't change them.
+      - name: Checkout the factory from the base branch
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.base.ref }}
@@ -118,14 +117,14 @@ jobs:
           curl --silent --fail --output /dev/null \
             --retry 30 --retry-delay 1 --retry-connrefused "$APP_URL"
 
-      - name: Test
+      - name: Take the screenshots
         env:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           BASE_REF: ${{ github.event.pull_request.base.ref }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           TICKET: ${{ runner.temp }}/ticket/ticket.md
-          QA_OUT: ${{ runner.temp }}/qa
-        run: node .base/.github/factory/qa.ts
+          SCREENSHOTS_OUT: ${{ runner.temp }}/screenshots
+        run: node .base/.github/factory/screenshots.ts
 
       - name: Show the app's log
         if: failure()
@@ -134,15 +133,15 @@ jobs:
       - name: Upload the report and the screenshots
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: qa
-          path: ${{ runner.temp }}/qa
+          name: screenshots
+          path: ${{ runner.temp }}/screenshots
           if-no-files-found: error
           retention-days: 1
 
-  # Everything that arrives from `qa` is data: Markdown and some images.
+  # Everything that arrives from `capture` is data: Markdown and some images.
   # Nothing here runs code from the repo.
   post:
-    needs: [start, qa]
+    needs: [start, capture]
     if: always() && needs.start.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -153,23 +152,23 @@ jobs:
       GH_TOKEN: ${{ secrets.FACTORY_PAT }}
     steps:
       - name: Download the report and the screenshots
-        if: needs.qa.result == 'success'
+        if: needs.capture.result == 'success'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: qa
-          path: ${{ runner.temp }}/qa
+          name: screenshots
+          path: ${{ runner.temp }}/screenshots
 
       # gh rewrites each `shots/<file>` link in the body to the uploaded image.
       - name: Post the report
-        if: needs.qa.result == 'success'
-        working-directory: ${{ runner.temp }}/qa
+        if: needs.capture.result == 'success'
+        working-directory: ${{ runner.temp }}/screenshots
         run: |
           set -euo pipefail
           shopt -s nullglob
           attach=()
           for shot in shots/*; do
-            # Only what qa.ts links: a PNG under GitHub's 10 MB limit, with a
-            # plain name.
+            # Only what screenshots.ts links: a PNG under GitHub's 10 MB
+            # limit, with a plain name.
             name="$(basename "$shot")"
             if ! [[ "$name" =~ ^[a-z0-9-]+\.png$ ]] \
               || [ "$(od -An -tx1 -N8 "$shot" | tr -d ' \n')" != 89504e470d0a1a0a ] \
@@ -185,15 +184,8 @@ jobs:
           fi
           gh pr comment "$PR_NUMBER" --body-file comment.md "${attach[@]}"
 
-      - name: Report a failed QA run
-        if: failure() || needs.qa.result != 'success'
+      - name: Report a failed run
+        if: failure() || needs.capture.result != 'success'
         run: |
           gh pr comment "$PR_NUMBER" --body \
-            "The QA run failed before posting a report ([logs]($RUN_URL)). Add \`agent:qa\` again to retry."
-
-      # Last, so both verdicts are in when the review ends. A failed QA run
-      # still gets its review. With FACTORY_PAT, because a label added with
-      # GITHUB_TOKEN starts no workflow.
-      - name: Hand the pull request to the reviewer
-        if: ${{ !cancelled() }}
-        run: gh pr edit "$PR_NUMBER" --add-label agent:review
+            "The screenshots run failed before posting any ([logs]($RUN_URL)). Add \`agent:screenshots\` again to retry. <!-- factory -->"

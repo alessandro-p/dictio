@@ -131,9 +131,9 @@ jobs:
             --input "$REVIEW_OUT" --silent
 
       # The implementer's pull requests get one rework, for the findings
-      # labelled `issue` and a failed QA report together. After that, or on
-      # anyone else's pull request, a person takes over. With FACTORY_PAT,
-      # because a label added with GITHUB_TOKEN starts no workflow.
+      # labelled `issue`. After that, or on anyone else's pull request, a person
+      # takes over. With FACTORY_PAT, because a label added with GITHUB_TOKEN
+      # starts no workflow.
       - name: Hand the pull request on
         env:
           GH_TOKEN: ${{ secrets.FACTORY_PAT }}
@@ -142,14 +142,7 @@ jobs:
           REWORKED: ${{ contains(github.event.pull_request.labels.*.name, 'agent:reworked') }}
         run: |
           set -euo pipefail
-          # The last QA report on this commit by someone on the project: anyone
-          # can comment on a public repo. None, when the QA run failed, is no pass.
-          qa="$(gh api --paginate --slurp "repos/$GH_REPO/issues/$PR_NUMBER/comments" \
-            | jq -r --arg sha "$HEAD_SHA" 'add // [] | map(select(
-                  (.author_association | IN("OWNER", "MEMBER", "COLLABORATOR"))
-                  and (.body | startswith("## QA: ") and contains($sha))) | .body)
-                | last // ""')"
-          if [ "$REVIEW_PASSED" = true ] && [[ "$qa" == "## QA: PASS"* ]]; then
+          if [ "$REVIEW_PASSED" = true ]; then
             gh pr ready "$PR_NUMBER"
             gh pr edit "$PR_NUMBER" --remove-label agent:blocked
           elif [[ "$BRANCH" != agent/* ]]; then
@@ -160,7 +153,7 @@ jobs:
             gh pr ready "$PR_NUMBER"
             gh pr edit "$PR_NUMBER" --add-label agent:blocked
             gh pr comment "$PR_NUMBER" --body \
-              "Still not passing after its one rework, so it's over to a person. For another round, add \`agent:rework\`."
+              "Still not passing after its one rework, so it's over to a person. For another round, add \`agent:rework\`. <!-- factory -->"
           fi
 
       - name: Report a failed review

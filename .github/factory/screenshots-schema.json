@@ -1,0 +1,55 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["summary", "screenshots", "missed"],
+  "properties": {
+    "summary": {
+      "type": "string",
+      "minLength": 1,
+      "description": "What the change adds or alters on screen, in one to three sentences. If nothing, say so."
+    },
+    "screenshots": {
+      "type": "array",
+      "maxItems": 10,
+      "description": "The screenshots you saved and opened, in the order to show them. Empty if nothing visible changed.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["file", "caption"],
+        "properties": {
+          "file": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]+\\.png$",
+            "description": "Its name in the screenshots directory, e.g. desktop.png."
+          },
+          "caption": {
+            "type": "string",
+            "minLength": 1,
+            "description": "What it shows, plain text."
+          }
+        }
+      }
+    },
+    "missed": {
+      "type": "array",
+      "description": "New or changed screens and states without a screenshot.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["screen", "reason"],
+        "properties": {
+          "screen": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The screen or state, and the size, in a few words."
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Why it has no screenshot, in one sentence."
+          }
+        }
+      }
+    }
+  }
+}

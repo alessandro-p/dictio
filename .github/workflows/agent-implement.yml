@@ -202,7 +202,7 @@ jobs:
           gh auth setup-git
           git push origin "$BRANCH"
 
-      # Draft until it passes QA and review, or its one rework is spent.
+      # Draft until it passes review, or its one rework is spent.
       - name: Open the draft pull request
         id: pr
         env:
@@ -219,10 +219,10 @@ jobs:
 
       # With FACTORY_PAT, because a label added with GITHUB_TOKEN starts no
       # workflow.
-      - name: Hand the pull request to the tester
+      - name: Hand the pull request to the reviewer
         env:
           PR_URL: ${{ steps.pr.outputs.url }}
-        run: gh pr edit "$PR_URL" --add-label agent:qa
+        run: gh pr edit "$PR_URL" --add-label agent:review
 
   report:
     needs: [start, build, publish]
@@ -240,11 +240,11 @@ jobs:
         run: |
           set -euo pipefail
           if [ "$RESULT" = success ]; then
-            message="Opened $PR_URL and handed it to the tester, then the reviewer."
+            message="Opened $PR_URL and handed it to the reviewer."
           else
             gh issue edit "$ISSUE" --add-label agent:blocked
             if [ -n "$PR_URL" ]; then
-              message="Opened $PR_URL but couldn't hand it on. Add \`agent:qa\` to it."
+              message="Opened $PR_URL but couldn't hand it on. Add \`agent:review\` to it."
             else
               message="The run failed. Add \`agent:implement\` again to retry. Any commits the agent made are in the run's \`implement\` artifact for a day."
             fi

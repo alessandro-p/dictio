@@ -9,20 +9,10 @@ import {
 import { dirname, join } from "node:path";
 import { fill, required, runClaude } from "./claude.ts";
 
-// These types mirror qa-schema.json, which the agent's answer is validated
-// against. Change one, change the other.
+// These types mirror screenshots-schema.json, which the agent's answer is
+// validated against. Change one, change the other.
 
-/** One behaviour the tester checked. */
-export type Check = {
-  /** The behaviour in a few words, plain text. */
-  title: string;
-  /** True only if the tester saw it work. */
-  passed: boolean;
-  /** Markdown: what the tester did and saw. */
-  notes: string;
-};
-
-/** A screenshot the tester saved. */
+/** A screenshot the agent saved. */
 export type Screenshot = {
   /** Its name in the screenshots directory, e.g. desktop.png. */
   file: string;
@@ -31,57 +21,51 @@ export type Screenshot = {
 };
 
 /** The agent's whole answer. */
-export type QaOutput = {
+export type ScreenshotsOutput = {
   summary: string;
-  checks: Check[];
   screenshots: Screenshot[];
+  /** New or changed screens without a screenshot, and why. */
+  missed: { screen: string; reason: string }[];
 };
 
 /**
- * The comment body. It names the commit, which is how the review workflow finds
- * the report on the code it reviewed. Images link to `shots/<file>`, which
- * `gh --attach` uploads.
+ * The comment body. Images link to `shots/<file>`, which `gh --attach` uploads.
+ * The marker at the end tells the rework workflow no person wrote it.
  */
-export const renderQa = (
-  output: QaOutput,
+export const renderScreenshots = (
+  output: ScreenshotsOutput,
   isSaved: (file: string) => boolean,
   runUrl: string,
   commit: string,
 ): string => {
-  const verdict = output.checks.every((check) => check.passed)
-    ? "PASS"
-    : "FAIL";
-  const sections = [`## QA: ${verdict}`, output.summary];
+  const sections = ["## Screenshots", output.summary];
+  const missed = output.missed.map(
+    ({ screen, reason }) => `- ${screen}: ${reason}`,
+  );
 
-  for (const check of output.checks) {
-    const result = check.passed ? "Pass" : "Fail";
-    sections.push(`### ${result}: ${check.title}`, check.notes);
-  }
-
-  const saved = output.screenshots.filter(({ file }) => isSaved(file));
-  if (saved.length > 0) sections.push("## Screenshots");
-  for (const { file, caption } of saved) {
+  for (const { file, caption } of output.screenshots) {
+    if (!isSaved(file)) {
+      missed.push(`- ${caption}: \`${file}\` was listed but never saved.`);
+      continue;
+    }
     // A bracket in the alt text would end the image link early.
     const alt = caption.replace(/[[\]]/g, "");
     sections.push(`**${caption}**`, `![${alt}](shots/${file})`);
   }
 
-  const missing = output.screenshots.filter(({ file }) => !isSaved(file));
-  if (missing.length > 0) {
-    const files = missing.map(({ file }) => `\`${file}\``).join(", ");
-    sections.push(`The tester listed screenshots it never saved: ${files}.`);
-  }
+  if (missed.length > 0) sections.push("### Not captured", missed.join("\n"));
 
   sections.push(
     "---",
-    `Tested by the QA workflow ([logs](${runUrl})). It ran the build of ${commit} in a browser.`,
+    `Taken by the screenshots workflow ([logs](${runUrl})) from the build of ${commit}.`,
+    "<!-- factory -->",
   );
   return `${sections.join("\n\n")}\n`;
 };
 
 /**
  * Deletes what the report doesn't list. The schema caps the list at ten, but
- * the tester can save more, and the workflow attaches every file it finds.
+ * the agent can save more, and the workflow attaches every file it finds.
  */
 export const removeUnlisted = (
   shots: string,
@@ -95,7 +79,7 @@ export const removeUnlisted = (
 
 // A full model name is a fixed snapshot; an alias moves to newer models.
 // https://platform.claude.com/docs/en/about-claude/models/overview
-const MODEL = "claude-sonnet-5-6";
+const MODEL = "claude-haiku-5-5";
 
 // Read-only, plus the browser: files, three git commands that only read
 // history, and agent-browser. Anything else is denied without asking.
@@ -127,12 +111,12 @@ const claudeArgs = (readDirs: string[]): string[] => [
 
 const main = async (): Promise<void> => {
   const ticket = required("TICKET");
-  const out = required("QA_OUT");
+  const out = required("SCREENSHOTS_OUT");
   const shots = join(out, "shots");
   mkdirSync(shots, { recursive: true });
 
   const prompt = fill(
-    readFileSync(join(import.meta.dirname, "qa.md"), "utf8"),
+    readFileSync(join(import.meta.dirname, "screenshots.md"), "utf8"),
     {
       PR_NUMBER: required("PR_NUMBER"),
       BASE_REF: required("BASE_REF"),
@@ -143,7 +127,7 @@ const main = async (): Promise<void> => {
     },
   );
   const schema = readFileSync(
-    join(import.meta.dirname, "qa-schema.json"),
+    join(import.meta.dirname, "screenshots-schema.json"),
     "utf8",
   );
 
@@ -152,11 +136,11 @@ const main = async (): Promise<void> => {
     schema,
     args: claudeArgs([dirname(ticket), shots]),
     prompt,
-  })) as QaOutput;
+  })) as ScreenshotsOutput;
   removeUnlisted(shots, output.screenshots);
   writeFileSync(
     join(out, "comment.md"),
-    renderQa(
+    renderScreenshots(
       output,
       (file) => existsSync(join(shots, file)),
       required("RUN_URL"),
