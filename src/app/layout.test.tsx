@@ -10,6 +10,7 @@ import {
   glossaryNames,
   submitNewGlossary,
 } from "@/test/new-glossary";
+import { seedDatabase } from "@/test/seed-database";
 
 vi.mock("next/font/google", () => ({
   Geist: () => ({ variable: "font-sans" }),
@@ -39,38 +40,22 @@ async function openDictio() {
 
 /** Another tab running a newer dictio, whose database version is higher. */
 function upgradeDatabaseInAnotherTab() {
-  return new Promise<void>((resolve, reject) => {
-    const request = indexedDB.open("dictio", 1000);
-    request.onerror = () => reject(request.error);
-    // It keeps the store and index this code writes to, so only dictio's guard
-    // can stop an older tab's write.
-    request.onupgradeneeded = () => {
-      if (request.result.objectStoreNames.contains("glossaries")) return;
-      request.result
-        .createObjectStore("glossaries", { keyPath: "id" })
-        .createIndex("nameKey", "nameKey", { unique: true });
-    };
-    request.onsuccess = () => {
-      request.result.close();
-      resolve();
-    };
+  // It keeps the store and index this code writes to, so only dictio's guard
+  // can stop an older tab's write.
+  return seedDatabase(1000, (database) => {
+    if (database.objectStoreNames.contains("glossaries")) return;
+    database
+      .createObjectStore("glossaries", { keyPath: "id" })
+      .createIndex("nameKey", "nameKey", { unique: true });
   });
 }
 
 /** A newer dictio's database, with data, that no longer has the name index. */
 function createNewerDatabaseWithoutNameIndex() {
-  return new Promise<void>((resolve, reject) => {
-    const request = indexedDB.open("dictio", 20);
-    request.onerror = () => reject(request.error);
-    request.onupgradeneeded = () => {
-      request.result
-        .createObjectStore("glossaries", { keyPath: "id" })
-        .add({ id: "newer", name: "From a newer dictio" });
-    };
-    request.onsuccess = () => {
-      request.result.close();
-      resolve();
-    };
+  return seedDatabase(20, (database) => {
+    database
+      .createObjectStore("glossaries", { keyPath: "id" })
+      .add({ id: "newer", name: "From a newer dictio" });
   });
 }
 
