@@ -3,10 +3,22 @@ import { dirname, join } from "node:path";
 import { fill, required, runClaude } from "./claude.ts";
 import { builderArgs } from "./implement.ts";
 
-// This mirrors rework-schema.json. Change one, change the other.
-type ReworkOutput = {
-  /** The pull request comment, in Markdown. */
-  report: string;
+// These types mirror rework-schema.json. Change one, change the other.
+
+/** What the agent did about one finding that has a thread. */
+export type Answer = {
+  /** The finding's comment on GitHub. */
+  id: number;
+  /** The commit that fixes it. Null when the agent left the code. */
+  commit: string | null;
+  /** Markdown: what changed, or why nothing did. */
+  reply: string;
+};
+
+export type ReworkOutput = {
+  answers: Answer[];
+  /** The pull request comment, in Markdown: what has no thread. */
+  summary: string;
 };
 
 // A full model name is a fixed snapshot; an alias moves to newer models.
@@ -37,8 +49,9 @@ const main = async (): Promise<void> => {
     prompt,
   })) as ReworkOutput;
   // In the log too, so a run that commits nothing still says why.
-  console.log(output.report);
-  writeFileSync(required("REPORT"), output.report);
+  const report = JSON.stringify(output, null, 2);
+  console.log(report);
+  writeFileSync(required("REPORT"), report);
 };
 
 if (import.meta.main) await main();

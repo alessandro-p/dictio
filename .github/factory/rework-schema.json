@@ -1,12 +1,36 @@
 {
   "type": "object",
   "additionalProperties": false,
-  "required": ["report"],
+  "required": ["answers", "summary"],
   "properties": {
-    "report": {
+    "answers": {
+      "type": "array",
+      "description": "One per numbered finding.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "commit", "reply"],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "The finding's number."
+          },
+          "commit": {
+            "type": ["string", "null"],
+            "description": "The hash of your commit that fixes it, or null if you left the code."
+          },
+          "reply": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Markdown: what you changed, or why you left it."
+          }
+        }
+      }
+    },
+    "summary": {
       "type": "string",
       "minLength": 1,
-      "description": "The pull request comment, in Markdown: what you did about each finding."
+      "description": "The pull request comment, in Markdown: what the answers don't cover."
     }
   }
 }
