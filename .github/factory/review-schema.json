@@ -19,10 +19,14 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["axis", "title", "path", "line", "body"],
+        "required": ["axis", "label", "title", "path", "line", "body"],
         "properties": {
           "axis": {
             "enum": ["standards", "spec"]
+          },
+          "label": {
+            "enum": ["issue", "suggestion", "nitpick", "question", "thought"],
+            "description": "The kind of comment. Only an issue blocks."
           },
           "title": {
             "type": "string",

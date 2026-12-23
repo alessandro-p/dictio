@@ -1,5 +1,12 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { commentableLines, renderReview, type Finding } from "./review";
+import {
+  commentableLines,
+  isPassing,
+  OPTIONAL,
+  renderReview,
+  type Finding,
+} from "./review";
 
 const diff = [
   "diff --git a/src/a.ts b/src/a.ts",
@@ -35,6 +42,7 @@ const diff = [
 
 const finding = (overrides: Partial<Finding>): Finding => ({
   axis: "standards",
+  label: "issue",
   title: "Non-null assertion",
   path: "src/a.ts",
   line: 2,
@@ -122,7 +130,7 @@ describe("renderReview", () => {
     expect(comments).toEqual([]);
   });
 
-  it("requests changes only on the axis with a finding", () => {
+  it("requests changes only on the axis with an issue", () => {
     const { body } = renderReview(
       { ...output, findings: [finding({ axis: "spec" })] },
       commentable,
@@ -145,10 +153,10 @@ describe("renderReview", () => {
         path: "src/a.ts",
         line: 2,
         side: "RIGHT",
-        body: "**Non-null assertion**\n\nBreaks **Handle the missing case**.\n\nReturn early.",
+        body: "**issue:** Non-null assertion\n\nBreaks **Handle the missing case**.\n\nReturn early.",
       },
     ]);
-    expect(body).toContain("- **Non-null assertion**, at `src/a.ts:2`");
+    expect(body).toContain("- **issue:** Non-null assertion, at `src/a.ts:2`");
     expect(body).not.toContain("Return early.");
   });
 
@@ -161,8 +169,22 @@ describe("renderReview", () => {
 
     expect(comments).toEqual([]);
     expect(body).toContain(
-      "- **Non-null assertion**, at `src/a.ts:5`\n\n  Breaks **Handle the missing case**.\n\n  Return early.",
+      "- **issue:** Non-null assertion, at `src/a.ts:5`\n\n  Breaks **Handle the missing case**.\n\n  Return early.",
     );
+  });
+
+  it("passes an axis without an issue, and still posts its findings", () => {
+    const { body, comments } = renderReview(
+      { ...output, findings: [finding({ label: "nitpick" })] },
+      commentable,
+      runUrl,
+    );
+
+    expect(body).toContain("## Standards: PASS");
+    expect(body).toContain(
+      "- **nitpick:** Non-null assertion, at `src/a.ts:2`",
+    );
+    expect(comments[0]?.body).toMatch(/^\*\*nitpick:\*\* Non-null assertion/);
   });
 
   it("lists an axis's findings as one list", () => {
@@ -176,7 +198,7 @@ describe("renderReview", () => {
     );
 
     expect(body).toContain(
-      "- **One**, at `src/a.ts:2`\n- **Two**, at `src/a.ts:2`\n\n## Spec",
+      "- **issue:** One, at `src/a.ts:2`\n- **issue:** Two, at `src/a.ts:2`\n\n## Spec",
     );
   });
 
@@ -190,5 +212,27 @@ describe("renderReview", () => {
     expect(body).toContain(
       "could not find\n\n- No rule on file size.\n- Nor on names.",
     );
+  });
+});
+
+describe("isPassing", () => {
+  it("passes without findings", () => {
+    expect(isPassing([])).toBe(true);
+  });
+
+  it.each(["suggestion", "nitpick", "question", "thought"] as const)(
+    "passes with a %s, unless there is an issue too",
+    (label) => {
+      expect(isPassing([finding({ label })])).toBe(true);
+      expect(isPassing([finding({ label }), finding({})])).toBe(false);
+    },
+  );
+});
+
+describe("OPTIONAL", () => {
+  it("is the pattern the rework workflow uses", () => {
+    expect(
+      readFileSync(".github/workflows/agent-rework.yml", "utf8"),
+    ).toContain(`test("${OPTIONAL.source}")`);
   });
 });
