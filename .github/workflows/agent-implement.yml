@@ -53,7 +53,7 @@ jobs:
   build:
     needs: start
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     permissions:
       contents: read
       issues: read
@@ -109,7 +109,7 @@ jobs:
       - name: Build the ticket
         # Shorter than the job's, so a run that hangs fails this step and the
         # commits are still uploaded.
-        timeout-minutes: 20
+        timeout-minutes: 30
         env:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           TICKET: ${{ runner.temp }}/implement/ticket.md
