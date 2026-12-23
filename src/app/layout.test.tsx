@@ -189,6 +189,19 @@ test("a blocked tab doesn't reopen the database when the newer dictio writes to 
   newer.close();
 });
 
+test("deleting the database, as from devtools, doesn't block dictio", async () => {
+  await openDictio();
+  await screen.findByRole("form", { name: "New glossary" });
+
+  await new Promise((resolve, reject) => {
+    const request = indexedDB.deleteDatabase("dictio");
+    request.onsuccess = resolve;
+    request.onerror = () => reject(request.error);
+  });
+
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+});
+
 test("a tab running older code than the database is blocked, and writes nothing", async () => {
   await upgradeDatabaseInAnotherTab();
 
