@@ -36,10 +36,9 @@ function glossaryNames() {
     .map((card) => within(card).getByRole("heading").textContent);
 }
 
-async function submitNewGlossary(
-  user: UserEvent,
-  values: { name?: string; first?: string; destination?: string },
-) {
+type FormValues = { name?: string; first?: string; destination?: string };
+
+async function fillNewGlossary(user: UserEvent, values: FormValues) {
   const name = screen.getByLabelText("Name");
   await user.clear(name);
   if (values.name) await user.type(name, values.name);
@@ -53,6 +52,10 @@ async function submitNewGlossary(
       screen.getByLabelText("Destination language"),
       values.destination,
     );
+}
+
+async function submitNewGlossary(user: UserEvent, values: FormValues) {
+  await fillNewGlossary(user, values);
   await user.click(screen.getByRole("button", { name: "Create glossary" }));
 }
 
@@ -319,12 +322,11 @@ test("a save that can't even give the glossary an id says so", async () => {
 test("tapping Create glossary again while it saves creates one glossary", async () => {
   const user = userEvent.setup();
   await openHome();
-  await user.type(screen.getByLabelText("Name"), "Trip to Rome");
-  await user.selectOptions(screen.getByLabelText("First language"), "Italian");
-  await user.selectOptions(
-    screen.getByLabelText("Destination language"),
-    "English",
-  );
+  await fillNewGlossary(user, {
+    name: "Trip to Rome",
+    first: "Italian",
+    destination: "English",
+  });
 
   const create = screen.getByRole("button", { name: "Create glossary" });
   fireEvent.click(create);
