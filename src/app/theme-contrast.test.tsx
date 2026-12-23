@@ -3,6 +3,7 @@ import { render, screen } from "@testing-library/react";
 import { describe, expect, test } from "vitest";
 
 import { buttonVariants } from "@/components/ui/button";
+import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { contrast, mix, paint, parseColour, type Colour } from "@/test/colour";
@@ -60,7 +61,10 @@ function colour(theme: Theme, name: string): Colour {
   return { ...parsed, alpha: (parsed.alpha * Number(alpha)) / 100 };
 }
 
-type State = "hover" | "focus-visible" | "aria-invalid";
+/** A label wrapped around a field, when the field inside has focus. */
+const CHOICE_FOCUS = "has-[>[data-slot=field]]:has-[:focus-visible]";
+
+type State = "hover" | "focus-visible" | "aria-invalid" | typeof CHOICE_FOCUS;
 
 /**
  * The colour a component's own classes give one part of it. In the dark theme
@@ -68,7 +72,7 @@ type State = "hover" | "focus-visible" | "aria-invalid";
  */
 function colourClass(
   className: string,
-  part: "bg" | "text" | "border",
+  part: "bg" | "text" | "border" | "ring",
   theme: Theme,
   state?: State,
 ) {
@@ -188,20 +192,28 @@ describe.each(["light", "dark"] as const)("in the %s theme", (theme) => {
     "ghost",
     "link",
     "destructive",
-  ] as const)("the focus border of a %s button stands out", (variant) => {
-    const className = buttonVariants({ variant });
-    const border = colourClass(className, "border", theme, "focus-visible");
-    expect(border).not.toBe(colourClass(className, "border", theme));
-    expectContrast(
-      CONTROL,
-      pairs(theme, [border ?? "transparent"], [...PAGE, ...TINTS]),
-    );
-  });
+  ] as const)(
+    "the focus border and ring of a %s button stand out",
+    (variant) => {
+      const className = buttonVariants({ variant });
+      const border = colourClass(className, "border", theme, "focus-visible");
+      expect(border).not.toBe(colourClass(className, "border", theme));
+      const ring = colourClass(className, "ring", theme, "focus-visible");
+      expectContrast(
+        CONTROL,
+        pairs(
+          theme,
+          [border ?? "transparent", ring ?? "transparent"],
+          [...PAGE, ...TINTS],
+        ),
+      );
+    },
+  );
 
   test.each([
     { field: "text field", element: <Input aria-label="Field" /> },
     { field: "select", element: <NativeSelect aria-label="Field" /> },
-  ])("a $field's border and text stand out", ({ element }) => {
+  ])("a $field's border, focus ring and text stand out", ({ element }) => {
     render(element);
     const { className } = screen.getByLabelText("Field");
 
@@ -215,6 +227,8 @@ describe.each(["light", "dark"] as const)("in the %s theme", (theme) => {
         ),
       ),
     );
+    const ring = colourClass(className, "ring", theme, "focus-visible");
+    expectContrast(CONTROL, pairs(theme, [ring ?? "transparent"], PAGE));
     // Without a colour of its own, the text of an invalid field is red.
     const text = colourClass(className, "text", theme) ?? "destructive";
     expectContrast(
@@ -236,6 +250,28 @@ describe.each(["light", "dark"] as const)("in the %s theme", (theme) => {
           ),
         }));
       }),
+    );
+  });
+
+  test("the focus border and ring of a choice card stand out", () => {
+    render(
+      <FieldLabel>
+        <Field>Choice</Field>
+      </FieldLabel>,
+    );
+    const className = screen.getByText("Choice").closest("label")?.className;
+
+    expectContrast(
+      CONTROL,
+      pairs(
+        theme,
+        (["border", "ring"] as const).map(
+          (part) =>
+            colourClass(className ?? "", part, theme, CHOICE_FOCUS) ??
+            "transparent",
+        ),
+        PAGE,
+      ),
     );
   });
 
