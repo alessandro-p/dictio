@@ -1,6 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Dexie } from "dexie";
+import { forceCloseDatabase } from "fake-indexeddb";
 import { beforeEach, expect, test, vi } from "vitest";
 
 import { expectNoAxeViolations } from "@/test/axe";
@@ -125,6 +126,34 @@ test("a browser that can't store data gets a notice that blocks dictio", async (
   await expectBlockingNotice("dictio can't store data in this browser.");
   expectHomeStillLoading();
 });
+
+test("a dropped connection that can't be reopened gets the same notice", async () => {
+  const user = userEvent.setup();
+  const open = vi.spyOn(indexedDB, "open");
+  await openDictio();
+  await screen.findByRole("form", { name: "New glossary" });
+  await user.type(screen.getByLabelText("Name"), "Trip to Rome");
+  await user.selectOptions(screen.getByLabelText("First language"), "Italian");
+  await user.selectOptions(
+    screen.getByLabelText("Destination language"),
+    "English",
+  );
+
+  dropConnection(open.mock.results.at(-1)?.value);
+  open.mockImplementation(() => {
+    throw new DOMException("Storage is gone", "UnknownError");
+  });
+  await user.click(screen.getByRole("button", { name: "Create glossary" }));
+
+  await expectBlockingNotice("dictio can't store data in this browser.");
+});
+
+/** Closes a connection the way a browser does when it takes storage away. */
+function dropConnection(request: IDBOpenDBRequest) {
+  forceCloseDatabase(
+    request.result as unknown as Parameters<typeof forceCloseDatabase>[0],
+  );
+}
 
 test("a tab left open while another one upgrades the database is blocked, keeping what was typed", async () => {
   const user = userEvent.setup();

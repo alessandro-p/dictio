@@ -61,22 +61,19 @@ class DictioDatabase extends Dexie {
  */
 export type DatabaseState = "ready" | "out-of-date" | "unavailable";
 
-let openedDatabase: Promise<DictioDatabase> | undefined;
+let connection: DictioDatabase | undefined;
 let databaseState: DatabaseState | undefined;
 const databaseStateListeners = new Set<() => void>();
 
 function setDatabaseState(state: DatabaseState) {
+  // Final: an open that then fails, or one that was already under way, must
+  // not replace it. Only a reload brings newer code.
+  if (databaseState === "out-of-date") return;
   databaseState = state;
   databaseStateListeners.forEach((listener) => listener());
 }
 
-/** The database, opened on first use. */
-function database(): Promise<DictioDatabase> {
-  return (openedDatabase ??= openDatabase());
-}
-
-/** A new connection. If it can't be opened, the database state says why. */
-async function openDatabase() {
+function createConnection() {
   const db = new DictioDatabase();
 
   db.on("versionchange", ({ newVersion }) => {
@@ -100,7 +97,17 @@ async function openDatabase() {
     },
     true,
   );
+  return db;
+}
 
+/**
+ * The connection, opened on first use and again if the browser dropped it.
+ * Every read and write asks for it here, so no opening fails unreported: the
+ * database state says why. Queries on a connection that isn't open reject.
+ */
+async function openDatabase() {
+  const db = (connection ??= createConnection());
+  if (databaseState === "out-of-date" || db.isOpen()) return db;
   try {
     // Checked first: asked to open a newer database, Dexie would add back
     // whatever this code's schema has and the newer one dropped.
@@ -112,7 +119,7 @@ async function openDatabase() {
       setDatabaseState("ready");
     }
   } catch {
-    if (databaseState !== "out-of-date") setDatabaseState("unavailable");
+    setDatabaseState("unavailable");
   }
   return db;
 }
@@ -145,7 +152,7 @@ function storedVersion(name: string) {
 
 function subscribeToDatabaseState(listener: () => void) {
   databaseStateListeners.add(listener);
-  void database();
+  void openDatabase();
   return () => databaseStateListeners.delete(listener);
 }
 
@@ -163,7 +170,7 @@ const alphabetical = new Intl.Collator("en");
 /** Every glossary, alphabetical by name. Undefined while loading. */
 export function useGlossaries(): Glossary[] | undefined {
   return useLiveQuery(async () => {
-    const db = await database();
+    const db = await openDatabase();
     const glossaries = await db.glossaries.toArray();
     return glossaries.sort((a, b) => alphabetical.compare(a.name, b.name));
   });
@@ -191,7 +198,7 @@ export async function createGlossary(
 
   const glossary: Glossary = { id: crypto.randomUUID(), ...parsed.data };
   try {
-    const db = await database();
+    const db = await openDatabase();
     await db.glossaries.add({
       ...glossary,
       nameKey: glossary.name.toLowerCase(),
