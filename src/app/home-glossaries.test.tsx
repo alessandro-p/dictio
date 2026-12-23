@@ -295,6 +295,25 @@ test("home stays live after its route is hidden and shown again", async () => {
   );
 });
 
+test("a save that can't even give the glossary an id says so", async () => {
+  const user = userEvent.setup();
+  await openHome();
+  // As on a page served over plain HTTP, where browsers withhold randomUUID.
+  vi.spyOn(crypto, "randomUUID").mockImplementation(() => {
+    throw new TypeError("crypto.randomUUID is not a function");
+  });
+
+  await submitNewGlossary(user, {
+    name: "Trip to Rome",
+    first: "Italian",
+    destination: "English",
+  });
+
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "Couldn't save. Your changes are still here. Try again.",
+  );
+});
+
 test("tapping Create glossary again while it saves creates one glossary", async () => {
   const user = userEvent.setup();
   await openHome();

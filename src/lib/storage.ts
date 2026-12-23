@@ -196,13 +196,15 @@ export async function createGlossary(
     return { ok: false, error: "invalid", fields };
   }
 
-  const glossary: Glossary = { id: crypto.randomUUID(), ...parsed.data };
   try {
+    // Inside the try: browsers only offer randomUUID over HTTPS or localhost.
+    const glossary: Glossary = { id: crypto.randomUUID(), ...parsed.data };
     const db = await openDatabase();
     await db.glossaries.add({
       ...glossary,
       nameKey: glossary.name.toLowerCase(),
     });
+    return { ok: true, id: glossary.id };
   } catch (error) {
     return {
       ok: false,
@@ -212,5 +214,4 @@ export async function createGlossary(
           : "storage-failed",
     };
   }
-  return { ok: true, id: glossary.id };
 }
