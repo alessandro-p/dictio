@@ -1,25 +1,316 @@
-import { render, screen } from "@testing-library/react";
-import { expect, test, vi } from "vitest";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent, { type UserEvent } from "@testing-library/user-event";
+import { Dexie } from "dexie";
+import { forceCloseDatabase } from "fake-indexeddb";
+import { beforeEach, expect, test, vi } from "vitest";
 
-import RootLayout from "./layout";
+import { expectNoAxeViolations } from "@/test/axe";
+import {
+  fillNewGlossary,
+  glossaryNames,
+  submitNewGlossary,
+} from "@/test/new-glossary";
+import { seedDatabase } from "@/test/seed-database";
 
 vi.mock("next/font/google", () => ({
   Geist: () => ({ variable: "font-sans" }),
   Geist_Mono: () => ({ variable: "font-mono" }),
 }));
 
-test("the root layout shows a banner that can't be dismissed", () => {
+const reload = vi.fn();
+
+beforeEach(() => {
+  reload.mockClear();
+  // jsdom can't navigate, and its own location.reload can't be replaced.
+  vi.stubGlobal("location", { href: "http://localhost:3000/", reload });
+});
+
+async function openDictio() {
+  const { default: RootLayout } = await import("./layout");
+  const { HomeGlossaries } = await import("./home-glossaries");
   render(
     <RootLayout params={Promise.resolve({})}>
-      <main>page content</main>
+      <main>
+        <HomeGlossaries />
+      </main>
     </RootLayout>,
-    { container: document.documentElement },
+    { container: document },
   );
+}
+
+/** Another tab running a newer dictio, whose database version is higher. */
+function upgradeDatabaseInAnotherTab() {
+  // It keeps the store and index this code writes to, so only dictio's guard
+  // can stop an older tab's write.
+  return seedDatabase(1000, (database) => {
+    if (database.objectStoreNames.contains("glossaries")) return;
+    database
+      .createObjectStore("glossaries", { keyPath: "id" })
+      .createIndex("nameKey", "nameKey", { unique: true });
+  });
+}
+
+/** A newer dictio's database, with data, that no longer has the name index. */
+function createNewerDatabaseWithoutNameIndex() {
+  return seedDatabase(20, (database) => {
+    database
+      .createObjectStore("glossaries", { keyPath: "id" })
+      .add({ id: "newer", name: "From a newer dictio" });
+  });
+}
+
+/** The database as it is on disk, read without changing it. */
+function inspectDatabase() {
+  return new Promise<{ version: number; indexes: string[] }>(
+    (resolve, reject) => {
+      const request = indexedDB.open("dictio");
+      request.onerror = () => reject(request.error);
+      request.onsuccess = () => {
+        const db = request.result;
+        const store = db.transaction("glossaries").objectStore("glossaries");
+        resolve({ version: db.version, indexes: [...store.indexNames] });
+        db.close();
+      };
+    },
+  );
+}
+
+async function expectBlockingNotice(message: string) {
+  const notice = await screen.findByRole("alertdialog", { name: message });
+  // What's behind a modal dialog is hidden from everyone.
+  expect(screen.queryByRole("main")).toBeNull();
+  await expectNoAxeViolations();
+
+  const user = userEvent.setup();
+  await user.keyboard("{Escape}");
+  expect(notice.isConnected).toBe(true);
+  expect(reload).not.toHaveBeenCalled();
+
+  await user.click(screen.getByRole("button", { name: "Reload" }));
+  expect(reload).toHaveBeenCalledOnce();
+}
+
+/** Behind the notice, a read that can't finish leaves home as it was. */
+function expectHomeStillLoading() {
+  expect(screen.getByRole("status", { hidden: true }).textContent).toBe(
+    "Loading your glossaries…",
+  );
+}
+
+test("the root layout shows a banner that can't be dismissed", async () => {
+  await openDictio();
 
   const banner = screen.getByRole("alert");
-  expect(banner.textContent).toContain("Experimental playground");
-  expect(banner.textContent).toContain("only in this browser");
-  expect(banner.textContent).toContain("may be lost");
-  expect(screen.getByText("page content")).toBeTruthy();
-  expect(screen.queryByRole("button")).toBeNull();
+  expect(banner.textContent).toBe(
+    "Experimental playground: your data stays in this browser and can be lost. About your data",
+  );
+  expect(
+    screen.getByRole("link", { name: "About your data" }).getAttribute("href"),
+  ).toBe("/settings");
+  expect(within(banner).queryByRole("button")).toBeNull();
+  expect(
+    await screen.findByRole("form", { name: "New glossary" }),
+  ).toBeTruthy();
+  await expectNoAxeViolations();
+});
+
+test("a browser that can't store data gets a notice that blocks dictio", async () => {
+  vi.spyOn(indexedDB, "open").mockImplementation(() => {
+    throw new DOMException("Storage is blocked", "SecurityError");
+  });
+
+  await openDictio();
+
+  await expectBlockingNotice("dictio can't store data in this browser.");
+  expectHomeStillLoading();
+});
+
+const italianToEnglish = { first: "Italian", destination: "English" };
+
+/** Home, listing a glossary the person has already saved. */
+async function openDictioWithAGlossary(user: UserEvent) {
+  await openDictio();
+  await screen.findByRole("form", { name: "New glossary" });
+  await submitNewGlossary(user, { name: "Trip to Rome", ...italianToEnglish });
+  await waitFor(() => expect(glossaryNames()).toEqual(["Trip to Rome"]));
+}
+
+test("a dropped connection is reopened, and the next glossary is saved", async () => {
+  const user = userEvent.setup();
+  const open = vi.spyOn(indexedDB, "open");
+  await openDictioWithAGlossary(user);
+
+  dropConnection(open.mock.results.at(-1)?.value);
+  await submitNewGlossary(user, { name: "Verbs", ...italianToEnglish });
+
+  await waitFor(() =>
+    expect(glossaryNames()).toEqual(["Trip to Rome", "Verbs"]),
+  );
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+});
+
+test("a dropped connection that can't be reopened gets the same notice", async () => {
+  const user = userEvent.setup();
+  const open = vi.spyOn(indexedDB, "open");
+  await openDictio();
+  await screen.findByRole("form", { name: "New glossary" });
+  await fillNewGlossary(user, { name: "Trip to Rome", ...italianToEnglish });
+
+  dropConnection(open.mock.results.at(-1)?.value);
+  open.mockImplementation(() => {
+    throw new DOMException("Storage is gone", "UnknownError");
+  });
+  await user.click(screen.getByRole("button", { name: "Create glossary" }));
+
+  await expectBlockingNotice("dictio can't store data in this browser.");
+});
+
+test("a read that fails after home has loaded gets the same notice", async () => {
+  const user = userEvent.setup();
+  const open = vi.spyOn(indexedDB, "open");
+  await openDictioWithAGlossary(user);
+  const connection: IDBDatabase = open.mock.results.at(-1)?.value.result;
+  const otherTab = new Dexie("dictio");
+  await otherTab.open();
+
+  // Closed without the "close" event, so Dexie only finds out when the next
+  // read fails, and then reopens the database itself.
+  connection.close();
+  open.mockImplementation(() => {
+    throw new DOMException("Storage is gone", "UnknownError");
+  });
+  // In a transaction, so home reads the database again, not Dexie's cache.
+  await otherTab.transaction("rw", "glossaries", () =>
+    otherTab.table("glossaries").add({ id: "other", nameKey: "other" }),
+  );
+
+  await expectBlockingNotice("dictio can't store data in this browser.");
+  // Home keeps what it was showing behind the notice.
+  expect(
+    screen.getByRole("heading", { name: "Trip to Rome", hidden: true }),
+  ).toBeTruthy();
+  otherTab.close();
+});
+
+test("a read that is only aborted doesn't block dictio", async () => {
+  const read = vi
+    .spyOn(IDBObjectStore.prototype, "getAll")
+    .mockImplementation(() => {
+      throw new DOMException("The transaction was aborted", "AbortError");
+    });
+
+  await openDictio();
+  await waitFor(() => expect(read).toHaveBeenCalled());
+  // Long enough for the rejection to reach the screen.
+  await new Promise((resolve) => setTimeout(resolve, 100));
+
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+  expectHomeStillLoading();
+});
+
+/** Closes a connection the way a browser does when it takes storage away. */
+function dropConnection(request: IDBOpenDBRequest) {
+  forceCloseDatabase(
+    request.result as unknown as Parameters<typeof forceCloseDatabase>[0],
+  );
+}
+
+test("a tab left open while another one upgrades the database is blocked, keeping what was typed", async () => {
+  const user = userEvent.setup();
+  await openDictio();
+  await screen.findByRole("form", { name: "New glossary" });
+  const name = screen.getByLabelText<HTMLInputElement>("Name");
+  await user.type(name, "Half-typed");
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+
+  await upgradeDatabaseInAnotherTab();
+
+  await expectBlockingNotice(
+    "dictio was updated in another tab. Reload to keep going.",
+  );
+  expect(name.isConnected).toBe(true);
+  expect(name.value).toBe("Half-typed");
+});
+
+test("a blocked tab doesn't reopen the database when the newer dictio writes to it", async () => {
+  await openDictio();
+  await screen.findByRole("form", { name: "New glossary" });
+  const newer = new Dexie("dictio");
+  newer.version(2).stores({ glossaries: "id, &nameKey" });
+  await newer.open();
+  await screen.findByRole("alertdialog");
+  const open = vi.spyOn(indexedDB, "open");
+
+  await newer.table("glossaries").add({ id: "newer", nameKey: "newer" });
+  // Long enough for a live read to run again, and to reopen if it could.
+  await new Promise((resolve) => setTimeout(resolve, 100));
+
+  expect(open).not.toHaveBeenCalled();
+  newer.close();
+});
+
+test("deleting the database, as from devtools, doesn't block dictio", async () => {
+  const user = userEvent.setup();
+  await openDictioWithAGlossary(user);
+
+  await new Promise((resolve, reject) => {
+    const request = indexedDB.deleteDatabase("dictio");
+    request.onsuccess = resolve;
+    request.onerror = () => reject(request.error);
+  });
+  await submitNewGlossary(user, { name: "Verbs", ...italianToEnglish });
+
+  // The database is made again, without what was in the deleted one.
+  await waitFor(() => expect(glossaryNames()).toEqual(["Verbs"]));
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+});
+
+test("a tab running older code than the database is blocked, and writes nothing", async () => {
+  await upgradeDatabaseInAnotherTab();
+
+  await openDictio();
+
+  await expectBlockingNotice(
+    "dictio was updated in another tab. Reload to keep going.",
+  );
+  expectHomeStillLoading();
+  const { createGlossary } = await import("@/lib/storage");
+  expect(
+    await createGlossary({
+      name: "Trip to Rome",
+      firstLanguage: "it",
+      destinationLanguage: "en",
+    }),
+  ).toEqual({ ok: false, error: "storage-failed" });
+});
+
+test("a tab running older code doesn't alter a newer database's schema", async () => {
+  await createNewerDatabaseWithoutNameIndex();
+
+  await openDictio();
+
+  await screen.findByRole("alertdialog", {
+    name: "dictio was updated in another tab. Reload to keep going.",
+  });
+  expectHomeStillLoading();
+  expect(await inspectDatabase()).toEqual({ version: 20, indexes: [] });
+});
+
+test("an upgrade that lands while dictio is opening still blocks it", async () => {
+  const open = indexedDB.open.bind(indexedDB);
+  vi.spyOn(indexedDB, "open").mockImplementation((name, version) => {
+    // dictio has looked at the stored version, and now asks for its own.
+    if (version === 10) {
+      const upgrade = open(name, 1000);
+      upgrade.onsuccess = () => upgrade.result.close();
+    }
+    return open(name, version);
+  });
+
+  await openDictio();
+
+  await screen.findByRole("alertdialog", {
+    name: "dictio was updated in another tab. Reload to keep going.",
+  });
+  expectHomeStillLoading();
 });

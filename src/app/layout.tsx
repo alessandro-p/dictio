@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { DatabaseNotice } from "@/components/database-notice";
 import { PlaygroundBanner } from "@/components/playground-banner";
 import "./globals.css";
 
@@ -27,6 +28,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="flex min-h-full flex-col">
         <PlaygroundBanner />
         {children}
+        <DatabaseNotice />
       </body>
     </html>
   );

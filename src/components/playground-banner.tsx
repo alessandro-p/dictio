@@ -1,12 +1,16 @@
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import Link from "next/link";
+
+import { Alert, AlertDescription } from "@/components/ui/alert";
 
 export function PlaygroundBanner() {
   return (
     <Alert className="rounded-none border-x-0 border-t-0">
-      <AlertTitle>Experimental playground</AlertTitle>
       <AlertDescription>
-        dictio is an experiment. Your data lives only in this browser and may be
-        lost.
+        Experimental playground: your data stays in this browser and can be
+        lost.{" "}
+        <Link href="/settings" className="font-medium text-foreground">
+          About your data
+        </Link>
       </AlertDescription>
     </Alert>
   );
