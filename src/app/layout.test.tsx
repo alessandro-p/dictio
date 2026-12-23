@@ -37,6 +37,14 @@ function upgradeDatabaseInAnotherTab() {
   return new Promise<void>((resolve, reject) => {
     const request = indexedDB.open("dictio", 1000);
     request.onerror = () => reject(request.error);
+    // It keeps the store and index this code writes to, so only dictio's guard
+    // can stop an older tab's write.
+    request.onupgradeneeded = () => {
+      if (request.result.objectStoreNames.contains("glossaries")) return;
+      request.result
+        .createObjectStore("glossaries", { keyPath: "id" })
+        .createIndex("nameKey", "nameKey", { unique: true });
+    };
     request.onsuccess = () => {
       request.result.close();
       resolve();
