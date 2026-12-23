@@ -1,5 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { Dexie } from "dexie";
 import { beforeEach, expect, test, vi } from "vitest";
 
 import { expectNoAxeViolations } from "@/test/axe";
@@ -107,6 +108,23 @@ test("a tab left open while another one upgrades the database is blocked, keepin
   );
   expect(name.isConnected).toBe(true);
   expect(name.value).toBe("Half-typed");
+});
+
+test("a blocked tab doesn't reopen the database when the newer dictio writes to it", async () => {
+  await openDictio();
+  await screen.findByRole("form", { name: "New glossary" });
+  const newer = new Dexie("dictio");
+  newer.version(2).stores({ glossaries: "id, &nameKey" });
+  await newer.open();
+  await screen.findByRole("alertdialog");
+  const open = vi.spyOn(indexedDB, "open");
+
+  await newer.table("glossaries").add({ id: "newer", nameKey: "newer" });
+  // Long enough for a live read to run again, and to reopen if it could.
+  await new Promise((resolve) => setTimeout(resolve, 100));
+
+  expect(open).not.toHaveBeenCalled();
+  newer.close();
 });
 
 test("a tab running older code than the database is blocked, and writes nothing", async () => {

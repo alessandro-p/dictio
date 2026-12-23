@@ -78,9 +78,11 @@ function database(): DictioDatabase {
 
   db.on("versionchange", ({ newVersion }) => {
     // No new version means the database is being deleted, not upgraded.
-    if (!newVersion) return;
+    if (!newVersion) return true;
     db.close();
     setDatabaseState("out-of-date");
+    // Dexie's own handler runs next and would let the next query reopen.
+    return false;
   });
 
   // Asked for an older version than the one stored, Dexie opens the newer one
