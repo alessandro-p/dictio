@@ -40,3 +40,21 @@ jobs:
 
       - name: Build
         run: pnpm build
+
+      # Without --with-deps: the runner already has the libraries, and the fonts
+      # it would add come from a slow mirror.
+      - name: Install Chromium
+        run: pnpm exec playwright install --only-shell chromium
+
+      - name: Browser tests
+        run: pnpm test:browser
+
+      # Open one with `pnpm exec playwright show-trace <trace.zip>`.
+      - name: Upload the traces of failed browser tests
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: browser-test-traces
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 7

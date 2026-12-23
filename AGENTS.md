@@ -14,6 +14,9 @@ Before you report a change as complete, run:
 
 1. `pnpm check`: Prettier check, ESLint (zero warnings), typecheck, unit tests
 2. `pnpm build`
+3. `pnpm test:browser`, when a change touches a flow in `e2e/`: it tests the
+   last build in Chromium. Run `pnpm exec playwright install chromium` once
+   first.
 
 Fix formatting with `pnpm format`. The pre-commit hook runs the fast checks on
 every commit, and CI runs all of them on every pull request.
