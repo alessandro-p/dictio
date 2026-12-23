@@ -1,4 +1,11 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname, join } from "node:path";
 import { fill, required, runClaude } from "./claude.ts";
 
@@ -67,6 +74,20 @@ export const renderQa = (
   return `${sections.join("\n\n")}\n`;
 };
 
+/**
+ * Deletes what the report doesn't list. The schema caps the list at ten, but
+ * the tester can save more, and the workflow attaches every file it finds.
+ */
+export const removeUnlisted = (
+  shots: string,
+  screenshots: Screenshot[],
+): void => {
+  const listed = new Set(screenshots.map(({ file }) => file));
+  for (const file of readdirSync(shots)) {
+    if (!listed.has(file)) rmSync(join(shots, file), { recursive: true });
+  }
+};
+
 // A full model name is a fixed snapshot; an alias moves to newer models.
 // https://platform.claude.com/docs/en/about-claude/models/overview
 const MODEL = "claude-sonnet-5-6";
@@ -127,6 +148,7 @@ const main = async (): Promise<void> => {
     args: claudeArgs([dirname(ticket), shots]),
     prompt,
   })) as QaOutput;
+  removeUnlisted(shots, output.screenshots);
   writeFileSync(
     join(out, "comment.md"),
     renderQa(
