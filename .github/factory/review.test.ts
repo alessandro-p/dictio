@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import {
   commentableLines,
   isPassing,
-  newCommits,
   OPTIONAL,
   renderReview,
   type Finding,
@@ -235,17 +234,5 @@ describe("OPTIONAL", () => {
     expect(
       readFileSync(".github/workflows/agent-rework.yml", "utf8"),
     ).toContain(`test("${OPTIONAL.source}")`);
-  });
-});
-
-describe("newCommits", () => {
-  it("leaves out the base branch and what the last review saw", () => {
-    expect(newCommits("main", "abc123", true)).toBe(
-      "HEAD ^origin/main ^abc123",
-    );
-  });
-
-  it("starts over when the branch no longer has the reviewed commit", () => {
-    expect(newCommits("main", "abc123", false)).toBe("HEAD ^origin/main");
   });
 });

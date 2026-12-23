@@ -1,4 +1,4 @@
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fill, required, runClaude } from "./claude.ts";
@@ -86,8 +86,9 @@ const indent = (text: string): string =>
 const heading = ({ label, title }: Finding): string => `**${label}:** ${title}`;
 
 /**
- * A finding with any label but `issue` doesn't block. One without a label is
- * from an older review, and does. agent-rework.yml has the same pattern.
+ * Matches a posted finding with any label but `issue`. One without a label is
+ * from an older review, and counts as an issue. agent-rework.yml has the same
+ * pattern.
  */
 export const OPTIONAL = /^[*][*](?!issue:)[a-z]+:[*][*] /;
 
@@ -97,7 +98,7 @@ const listed = (finding: Finding, inline: boolean): string => {
 };
 
 export const isPassing = (findings: Finding[]): boolean =>
-  findings.every((finding) => OPTIONAL.test(heading(finding)));
+  findings.every(({ label }) => label !== "issue");
 
 export const renderReview = (
   output: ReviewOutput,
@@ -129,7 +130,7 @@ export const renderReview = (
     "## Rules this review wanted and could not find",
     rules,
     "---",
-    `Reviewed by the review workflow ([logs](${runUrl})). It saw the diff, the coding standards, the ticket and its spec, and nothing else.`,
+    `Reviewed by the review workflow ([logs](${runUrl})). It saw the code, the coding standards, the ticket, its spec and any earlier reviews, and nothing else.`,
   ].join("\n\n");
 
   const comments = output.findings.filter(isInline).map((finding) => ({
@@ -175,24 +176,6 @@ const claudeArgs = (readDir: string): string[] => [
   readDir,
 ];
 
-/**
- * The commits to review, as `git log` arguments: none from the base branch, and
- * none the last review saw. After a force-push that dropped the commit it saw,
- * they are all new.
- */
-export const newCommits = (
-  baseRef: string,
-  reviewed: string,
-  isInBranch: boolean,
-): string =>
-  ["HEAD", `^origin/${baseRef}`, ...(isInBranch ? [`^${reviewed}`] : [])].join(
-    " ",
-  );
-
-const isAncestor = (commit: string): boolean =>
-  spawnSync("git", ["merge-base", "--is-ancestor", commit, "HEAD"]).status ===
-  0;
-
 const main = async (): Promise<void> => {
   const baseRef = required("BASE_REF");
   const ticket = required("TICKET");
@@ -203,7 +186,8 @@ const main = async (): Promise<void> => {
   const earlier = reviewed
     ? fill(readFileSync(join(import.meta.dirname, "re-review.md"), "utf8"), {
         REVIEWS: join(dirname(ticket), "earlier.md"),
-        NEW_COMMITS: newCommits(baseRef, reviewed, isAncestor(reviewed)),
+        BASE_REF: baseRef,
+        REVIEWED: reviewed,
       })
     : "";
 
