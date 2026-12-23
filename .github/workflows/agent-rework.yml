@@ -1,8 +1,8 @@
 name: Agent rework
 
 # The `agent:rework` label on a pull request. The review workflow adds it, once,
-# to a pull request from the implementer that failed review or QA. A person can
-# add it to any pull request that has a review.
+# to a pull request from the implementer that failed review. A person can add it
+# to any pull request that has a review, to have their comments handled too.
 #
 # The jobs are split as in agent-implement.yml: `build` runs the agent and holds
 # only the Claude token, and FACTORY_PAT exists only in `publish`, which runs
@@ -37,6 +37,7 @@ jobs:
       pull-requests: write
     outputs:
       review: ${{ steps.review.outputs.id }}
+      started: ${{ steps.review.outputs.started }}
     steps:
       - name: Swap the trigger label for agent:in-progress
         env:
@@ -63,7 +64,10 @@ jobs:
             echo "::error::This pull request has no review to work from. Add agent:review first."
             exit 1
           fi
-          echo "id=$review" >> "$GITHUB_OUTPUT"
+          {
+            echo "id=$review"
+            echo "started=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          } >> "$GITHUB_OUTPUT"
 
   build:
     needs: start
@@ -103,14 +107,16 @@ jobs:
           path: ${{ runner.temp }}/rework/ticket.md
           pull-request: ${{ github.event.pull_request.number }}
 
-      # Anyone can comment on a public repo, so only a QA report by someone on
-      # the project counts. It must be on this commit: an older one may list
-      # what is already fixed. A finding's number is its comment's id. Only
-      # an issue gets one: the other labels are for a person.
-      - name: Fetch the review and the QA report
+      # A finding's number is its comment's id. Only an issue gets one: the
+      # other labels are for a person. Anyone can comment on a public repo, so
+      # only comments by someone on the project count. The factory posts as one
+      # of them, so its own carry a `<!-- factory` marker. The one on a rework's
+      # report says when that rework started: it handled what came before.
+      - name: Fetch the review and the comments
         env:
           GH_TOKEN: ${{ github.token }}
           REVIEW: ${{ needs.start.outputs.review }}
+          STARTED: ${{ needs.start.outputs.started }}
         run: |
           set -euo pipefail
           reports="$RUNNER_TEMP/rework/reports.md"
@@ -122,12 +128,17 @@ jobs:
                   add // [] | .[] | select(.pull_request_review_id == $review
                       and (.body | test("^[*][*](?!issue:)[a-z]+:[*][*] ") | not))
                   | "\n### Finding \(.id), at `\(.path):\(.line // .original_line)`\n\n\(.body)"'
-            printf '\n# QA report\n\n'
+            printf '\n# Comments\n'
             gh api --paginate --slurp "repos/$GH_REPO/issues/$PR_NUMBER/comments" \
-              | jq -r --arg sha "$HEAD_SHA" 'add // [] | map(select(
-                    (.author_association | IN("OWNER", "MEMBER", "COLLABORATOR"))
-                    and (.body | startswith("## QA: ") and contains($sha))) | .body)
-                  | last // "None."'
+              | jq -r --arg started "$STARTED" '
+                  add // [] | map(select(.author_association
+                      | IN("OWNER", "MEMBER", "COLLABORATOR")))
+                  | (map(.body | capture("^<!-- factory rework (?<at>[^ ]+) -->").at)
+                      | last // "") as $handled
+                  | map(select(.created_at > $handled and .created_at <= $started
+                      and (.body | contains("<!-- factory") | not))
+                      | "\n### Comment by \(.user.login)\n\n\(.body)")
+                  | if . == [] then "\nNone." else .[] end'
           } > "$reports"
           cat "$reports"
 
@@ -294,12 +305,14 @@ jobs:
 
       # `agent:reworked` is how the review workflow knows the round is spent.
       - name: Post the report
+        env:
+          STARTED: ${{ needs.start.outputs.started }}
         run: |
           set -euo pipefail
           report="$RUNNER_TEMP/report.md"
           unposted="$RUNNER_TEMP/unposted.md"
           {
-            printf '## Rework\n\n'
+            printf '<!-- factory rework %s -->\n\n## Rework\n\n' "$STARTED"
             jq -r .summary "$RUNNER_TEMP/rework/report.json"
             # No file: the step above failed before it could finish.
             if [ ! -f "$unposted" ]; then
@@ -313,7 +326,7 @@ jobs:
           gh pr comment "$PR_NUMBER" --body-file "$report"
           gh pr edit "$PR_NUMBER" --add-label agent:reworked
 
-      # With no commits there is nothing new to test: a person settles it.
+      # With no commits there is nothing new to review: a person settles it.
       - name: Hand the pull request on
         run: |
           set -euo pipefail
@@ -321,7 +334,7 @@ jobs:
             gh pr ready "$PR_NUMBER"
             gh pr edit "$PR_NUMBER" --add-label agent:blocked
           else
-            gh pr edit "$PR_NUMBER" --add-label agent:qa
+            gh pr edit "$PR_NUMBER" --add-label agent:review
           fi
 
   report:
