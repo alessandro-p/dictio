@@ -43,6 +43,39 @@ function upgradeDatabaseInAnotherTab() {
   });
 }
 
+/** A newer dictio's database, with data, that no longer has the name index. */
+function createNewerDatabaseWithoutNameIndex() {
+  return new Promise<void>((resolve, reject) => {
+    const request = indexedDB.open("dictio", 20);
+    request.onerror = () => reject(request.error);
+    request.onupgradeneeded = () => {
+      request.result
+        .createObjectStore("glossaries", { keyPath: "id" })
+        .add({ id: "newer", name: "From a newer dictio" });
+    };
+    request.onsuccess = () => {
+      request.result.close();
+      resolve();
+    };
+  });
+}
+
+/** The database as it is on disk, read without changing it. */
+function inspectDatabase() {
+  return new Promise<{ version: number; indexes: string[] }>(
+    (resolve, reject) => {
+      const request = indexedDB.open("dictio");
+      request.onerror = () => reject(request.error);
+      request.onsuccess = () => {
+        const db = request.result;
+        const store = db.transaction("glossaries").objectStore("glossaries");
+        resolve({ version: db.version, indexes: [...store.indexNames] });
+        db.close();
+      };
+    },
+  );
+}
+
 async function expectBlockingNotice(message: string) {
   const notice = await screen.findByRole("alertdialog", { name: message });
   // What's behind a modal dialog is hidden from everyone.
@@ -144,4 +177,35 @@ test("a tab running older code than the database is blocked, and writes nothing"
       destinationLanguage: "en",
     }),
   ).toEqual({ ok: false, error: "storage-failed" });
+});
+
+test("a tab running older code doesn't alter a newer database's schema", async () => {
+  await createNewerDatabaseWithoutNameIndex();
+
+  await openDictio();
+
+  await screen.findByRole("alertdialog", {
+    name: "dictio was updated in another tab. Reload to keep going.",
+  });
+  expectHomeStillLoading();
+  expect(await inspectDatabase()).toEqual({ version: 20, indexes: [] });
+});
+
+test("an upgrade that lands while dictio is opening still blocks it", async () => {
+  const open = indexedDB.open.bind(indexedDB);
+  vi.spyOn(indexedDB, "open").mockImplementation((name, version) => {
+    // dictio has looked at the stored version, and now asks for its own.
+    if (version === 10) {
+      const upgrade = open(name, 1000);
+      upgrade.onsuccess = () => upgrade.result.close();
+    }
+    return open(name, version);
+  });
+
+  await openDictio();
+
+  await screen.findByRole("alertdialog", {
+    name: "dictio was updated in another tab. Reload to keep going.",
+  });
+  expectHomeStillLoading();
 });

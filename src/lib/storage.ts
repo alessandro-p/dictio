@@ -61,7 +61,7 @@ class DictioDatabase extends Dexie {
  */
 export type DatabaseState = "ready" | "out-of-date" | "unavailable";
 
-let openedDatabase: DictioDatabase | undefined;
+let openedDatabase: Promise<DictioDatabase> | undefined;
 let databaseState: DatabaseState | undefined;
 const databaseStateListeners = new Set<() => void>();
 
@@ -71,10 +71,13 @@ function setDatabaseState(state: DatabaseState) {
 }
 
 /** The database, opened on first use. */
-function database(): DictioDatabase {
-  if (openedDatabase) return openedDatabase;
+function database(): Promise<DictioDatabase> {
+  return (openedDatabase ??= openDatabase());
+}
+
+/** A new connection. If it can't be opened, the database state says why. */
+async function openDatabase() {
   const db = new DictioDatabase();
-  openedDatabase = db;
 
   db.on("versionchange", ({ newVersion }) => {
     // No new version means the database is being deleted, not upgraded.
@@ -85,33 +88,64 @@ function database(): DictioDatabase {
     return false;
   });
 
-  // Asked for an older version than the one stored, Dexie opens the newer one
-  // anyway. Failing its "ready" step, on every reopening, refuses that before
-  // any read or write runs. Dexie stores version 1 as 10, and may add a few
-  // units to it, so only whole versions count.
+  // Should another tab upgrade the database between the check below and the
+  // open, Dexie opens the newer one anyway. Failing its "ready" step, on every
+  // reopening, refuses that before any read or write runs.
   db.on(
     "ready",
     () => {
-      const stored = Math.floor((db.backendDB()?.version ?? 0) / 10);
-      if (stored <= db.verno) return;
+      if (!isNewer(db.backendDB()?.version ?? 0, db)) return;
       setDatabaseState("out-of-date");
       throw new Dexie.VersionError("The stored database is newer");
     },
     true,
   );
 
-  db.open().then(
-    () => setDatabaseState("ready"),
-    () => {
-      if (databaseState !== "out-of-date") setDatabaseState("unavailable");
-    },
-  );
+  try {
+    // Checked first: asked to open a newer database, Dexie would add back
+    // whatever this code's schema has and the newer one dropped.
+    if (isNewer(await storedVersion(db.name), db)) {
+      db.close();
+      setDatabaseState("out-of-date");
+    } else {
+      await db.open();
+      setDatabaseState("ready");
+    }
+  } catch {
+    if (databaseState !== "out-of-date") setDatabaseState("unavailable");
+  }
   return db;
+}
+
+/**
+ * Whether an IndexedDB version is from a newer schema than this code's. Dexie
+ * stores version 1 as 10, and may add a few units to it, so only whole
+ * versions count.
+ */
+function isNewer(version: number, db: Dexie) {
+  return Math.floor(version / 10) > db.verno;
+}
+
+/** The version on disk: 0 if there is no database, or it can't be opened. */
+function storedVersion(name: string) {
+  return new Promise<number>((resolve) => {
+    const request = indexedDB.open(name);
+    // Only a missing database needs upgrading here. Don't create it.
+    request.onupgradeneeded = () => request.transaction?.abort();
+    request.onerror = (event) => {
+      event.preventDefault();
+      resolve(0);
+    };
+    request.onsuccess = () => {
+      resolve(request.result.version);
+      request.result.close();
+    };
+  });
 }
 
 function subscribeToDatabaseState(listener: () => void) {
   databaseStateListeners.add(listener);
-  database();
+  void database();
   return () => databaseStateListeners.delete(listener);
 }
 
@@ -129,7 +163,8 @@ const alphabetical = new Intl.Collator("en");
 /** Every glossary, alphabetical by name. Undefined while loading. */
 export function useGlossaries(): Glossary[] | undefined {
   return useLiveQuery(async () => {
-    const glossaries = await database().glossaries.toArray();
+    const db = await database();
+    const glossaries = await db.glossaries.toArray();
     return glossaries.sort((a, b) => alphabetical.compare(a.name, b.name));
   });
 }
@@ -156,7 +191,8 @@ export async function createGlossary(
 
   const glossary: Glossary = { id: crypto.randomUUID(), ...parsed.data };
   try {
-    await database().glossaries.add({
+    const db = await database();
+    await db.glossaries.add({
       ...glossary,
       nameKey: glossary.name.toLowerCase(),
     });
