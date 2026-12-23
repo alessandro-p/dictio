@@ -26,7 +26,7 @@ export function HomeGlossaries() {
     <div className="flex flex-col gap-8">
       <NewGlossaryForm />
       <section aria-labelledby={headingId} className="flex flex-col gap-4">
-        <h2 id={headingId} className="text-lg font-semibold">
+        <h2 id={headingId} className="text-lg">
           Your glossaries
         </h2>
         {glossaries.length === 0 && (
