@@ -1,5 +1,8 @@
+import { mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { renderQa, type QaOutput } from "./qa";
+import { removeUnlisted, renderQa, type QaOutput } from "./qa";
 
 const output = (overrides: Partial<QaOutput>): QaOutput => ({
   summary: "Opened the home page at both sizes.",
@@ -56,5 +59,22 @@ describe("renderQa", () => {
 
   it("links the run's logs", () => {
     expect(render(output({}))).toContain("([logs](https://run))");
+  });
+});
+
+describe("removeUnlisted", () => {
+  it("keeps only the screenshots the report lists", () => {
+    const shots = mkdtempSync(join(tmpdir(), "shots-"));
+    try {
+      for (const file of ["desktop.png", "spare.png", "notes.txt"]) {
+        writeFileSync(join(shots, file), "");
+      }
+
+      removeUnlisted(shots, [{ file: "desktop.png", caption: "Desktop" }]);
+
+      expect(readdirSync(shots)).toEqual(["desktop.png"]);
+    } finally {
+      rmSync(shots, { recursive: true });
+    }
   });
 });
