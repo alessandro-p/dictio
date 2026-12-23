@@ -10,7 +10,7 @@ type ImplementOutput = {
 
 // A full model name is a fixed snapshot; an alias moves to newer models.
 // https://platform.claude.com/docs/en/about-claude/models/overview
-export const MODEL = "claude-opus-5-6";
+const MODEL = "claude-opus-5-6";
 
 // Edits files, runs pnpm, and commits through the pre-commit hook. It doesn't
 // push: the workflow does that from another machine.

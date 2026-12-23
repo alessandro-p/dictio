@@ -1,13 +1,17 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fill, required, runClaude } from "./claude.ts";
-import { builderArgs, MODEL } from "./implement.ts";
+import { builderArgs } from "./implement.ts";
 
 // This mirrors rework-schema.json. Change one, change the other.
 type ReworkOutput = {
   /** The pull request comment, in Markdown. */
   report: string;
 };
+
+// A full model name is a fixed snapshot; an alias moves to newer models.
+// https://platform.claude.com/docs/en/about-claude/models/overview
+const MODEL = "claude-sonnet-5-6";
 
 const main = async (): Promise<void> => {
   const ticket = required("TICKET");
