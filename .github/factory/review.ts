@@ -8,10 +8,15 @@ import { fill, required, runClaude } from "./claude.ts";
 
 type Axis = "standards" | "spec";
 
+/** From https://conventionalcomments.org. */
+type Label = "issue" | "suggestion" | "nitpick" | "question" | "thought";
+
 /** One problem the reviewer found. */
 export type Finding = {
   /** The verdict section it belongs to. */
   axis: Axis;
+  /** Only an `issue` fails the review. The others are for a person to weigh. */
+  label: Label;
   /** The problem in a few words, plain text. */
   title: string;
   /** The file, relative to the repository root. */
@@ -28,7 +33,7 @@ export type ReviewOutput = {
   standards: string;
   /** The Spec axis in one or two sentences, or why there is no spec. */
   spec: string;
-  /** Every finding from both axes. None on an axis means it passes. */
+  /** Every finding from both axes. An axis without an issue passes. */
   findings: Finding[];
   /** What the reviewer wanted to fail the change for, with no standard to cite. */
   missingRules: string[];
@@ -78,10 +83,22 @@ const indent = (text: string): string =>
     .map((line) => (line ? `  ${line}` : line))
     .join("\n");
 
+const heading = ({ label, title }: Finding): string => `**${label}:** ${title}`;
+
+/**
+ * Matches a posted finding with any label but `issue`. One without a label is
+ * from an older review, and counts as an issue. agent-rework.yml has the same
+ * pattern.
+ */
+export const OPTIONAL = /^[*][*](?!issue:)[a-z]+:[*][*] /;
+
 const listed = (finding: Finding, inline: boolean): string => {
-  const head = `- **${finding.title}**, at \`${finding.path}:${finding.line}\``;
+  const head = `- ${heading(finding)}, at \`${finding.path}:${finding.line}\``;
   return inline ? head : `${head}\n\n${indent(finding.body)}`;
 };
+
+export const isPassing = (findings: Finding[]): boolean =>
+  findings.every(({ label }) => label !== "issue");
 
 export const renderReview = (
   output: ReviewOutput,
@@ -93,7 +110,7 @@ export const renderReview = (
 
   const section = (axis: Axis, summary: string): string => {
     const findings = output.findings.filter((finding) => finding.axis === axis);
-    const verdict = findings.length === 0 ? "PASS" : "CHANGES REQUESTED";
+    const verdict = isPassing(findings) ? "PASS" : "CHANGES REQUESTED";
     const list = findings
       .map((finding) => listed(finding, isInline(finding)))
       .join("\n");
@@ -113,14 +130,14 @@ export const renderReview = (
     "## Rules this review wanted and could not find",
     rules,
     "---",
-    `Reviewed by the review workflow ([logs](${runUrl})). It saw the diff, the coding standards, the ticket and its spec, and nothing else.`,
+    `Reviewed by the review workflow ([logs](${runUrl})). It saw the code, the coding standards, the ticket, its spec and any earlier reviews, and nothing else.`,
   ].join("\n\n");
 
   const comments = output.findings.filter(isInline).map((finding) => ({
     path: finding.path,
     line: finding.line,
     side: "RIGHT" as const,
-    body: `**${finding.title}**\n\n${finding.body}`,
+    body: `${heading(finding)}\n\n${finding.body}`,
   }));
 
   return { body: `${body}\n`, comments };
@@ -164,6 +181,16 @@ const main = async (): Promise<void> => {
   const ticket = required("TICKET");
   const base = join(import.meta.dirname, "..", "..");
 
+  // Empty on the first review.
+  const reviewed = process.env.LAST_REVIEWED;
+  const earlier = reviewed
+    ? fill(readFileSync(join(import.meta.dirname, "re-review.md"), "utf8"), {
+        REVIEWS: join(dirname(ticket), "earlier.md"),
+        BASE_REF: baseRef,
+        REVIEWED: reviewed,
+      })
+    : "";
+
   const prompt = fill(
     readFileSync(join(base, ".github/factory/review.md"), "utf8"),
     {
@@ -173,6 +200,7 @@ const main = async (): Promise<void> => {
       STANDARDS: join(base, "CODING_STANDARDS.md"),
       TICKET: ticket,
       SPEC: join(dirname(ticket), "spec.md"),
+      EARLIER: earlier,
     },
   );
   const schema = readFileSync(
@@ -206,7 +234,7 @@ const main = async (): Promise<void> => {
   );
   appendFileSync(
     required("GITHUB_OUTPUT"),
-    `passed=${output.findings.length === 0}\n`,
+    `passed=${isPassing(output.findings)}\n`,
   );
 };
 
