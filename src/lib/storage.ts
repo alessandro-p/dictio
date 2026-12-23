@@ -103,8 +103,10 @@ function createConnection() {
 
 /**
  * The connection, opened on first use and again if the browser dropped it.
- * Every read and write asks for it here, so no opening fails unreported: the
- * database state says why. Queries on a connection that isn't open reject.
+ * Every read and write asks for it here, and the database state says why an
+ * opening failed. Queries on a connection that isn't open reject. Dexie also
+ * reopens by itself on finding the connection dead: should that fail, a read
+ * reports it, and a write leaves it to the next call here.
  */
 async function openDatabase() {
   const db = (connection ??= createConnection());
@@ -172,9 +174,23 @@ const alphabetical = new Intl.Collator("en");
 export function useGlossaries(): Glossary[] | undefined {
   return useLiveQuery(async () => {
     const db = await openDatabase();
-    const glossaries = await db.glossaries.toArray();
+    const glossaries = await db.glossaries.toArray().catch(reportFailedRead);
     return glossaries.sort((a, b) => alphabetical.compare(a.name, b.name));
   });
+}
+
+/**
+ * A live query's rejection is thrown while rendering, which would replace the
+ * whole layout, notice included. So a failed read becomes the database state,
+ * and rejects with an error liveQuery ignores: the screen keeps what it showed.
+ */
+function reportFailedRead(error: Error): never {
+  // liveQuery ignores these already. Closing the connection causes them, as
+  // when the database is deleted, so they don't mean storage is unavailable.
+  if (!["DatabaseClosedError", "AbortError"].includes(error.name)) {
+    setDatabaseState("unavailable");
+  }
+  throw new Dexie.DatabaseClosedError();
 }
 
 /** Saves a new glossary from form values, checking every glossary rule. */

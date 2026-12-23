@@ -165,6 +165,49 @@ test("a dropped connection that can't be reopened gets the same notice", async (
   await expectBlockingNotice("dictio can't store data in this browser.");
 });
 
+test("a read that fails after home has loaded gets the same notice", async () => {
+  const user = userEvent.setup();
+  const open = vi.spyOn(indexedDB, "open");
+  await openDictioWithAGlossary(user);
+  const connection: IDBDatabase = open.mock.results.at(-1)?.value.result;
+  const otherTab = new Dexie("dictio");
+  await otherTab.open();
+
+  // Closed without the "close" event, so Dexie only finds out when the next
+  // read fails, and then reopens the database itself.
+  connection.close();
+  open.mockImplementation(() => {
+    throw new DOMException("Storage is gone", "UnknownError");
+  });
+  // In a transaction, so home reads the database again, not Dexie's cache.
+  await otherTab.transaction("rw", "glossaries", () =>
+    otherTab.table("glossaries").add({ id: "other", nameKey: "other" }),
+  );
+
+  await expectBlockingNotice("dictio can't store data in this browser.");
+  // Home keeps what it was showing behind the notice.
+  expect(
+    screen.getByRole("heading", { name: "Trip to Rome", hidden: true }),
+  ).toBeTruthy();
+  otherTab.close();
+});
+
+test("a read that is only aborted doesn't block dictio", async () => {
+  const read = vi
+    .spyOn(IDBObjectStore.prototype, "getAll")
+    .mockImplementation(() => {
+      throw new DOMException("The transaction was aborted", "AbortError");
+    });
+
+  await openDictio();
+  await waitFor(() => expect(read).toHaveBeenCalled());
+  // Long enough for the rejection to reach the screen.
+  await new Promise((resolve) => setTimeout(resolve, 100));
+
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+  expectHomeStillLoading();
+});
+
 /** Closes a connection the way a browser does when it takes storage away. */
 function dropConnection(request: IDBOpenDBRequest) {
   forceCloseDatabase(
