@@ -26,7 +26,7 @@ const claudeArgs = (readDir: string): string[] => [
   readDir,
 ];
 
-const main = (): void => {
+const main = async (): Promise<void> => {
   const ticket = required("TICKET");
   const prompt = fill(
     readFileSync(join(import.meta.dirname, "implement.md"), "utf8"),
@@ -37,15 +37,15 @@ const main = (): void => {
     "utf8",
   );
 
-  const output = runClaude({
+  const output = (await runClaude({
     model: MODEL,
     schema,
     args: claudeArgs(dirname(ticket)),
     prompt,
-  }) as ImplementOutput;
+  })) as ImplementOutput;
   // In the log too, so a run that commits nothing still says why.
   console.log(output.prBody);
   writeFileSync(required("PR_BODY"), output.prBody);
 };
 
-if (import.meta.main) main();
+if (import.meta.main) await main();

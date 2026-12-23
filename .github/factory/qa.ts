@@ -99,7 +99,7 @@ const claudeArgs = (readDirs: string[]): string[] => [
   ...readDirs,
 ];
 
-const main = (): void => {
+const main = async (): Promise<void> => {
   const ticket = required("TICKET");
   const out = required("QA_OUT");
   const shots = join(out, "shots");
@@ -121,12 +121,12 @@ const main = (): void => {
     "utf8",
   );
 
-  const output = runClaude({
+  const output = (await runClaude({
     model: MODEL,
     schema,
     args: claudeArgs([dirname(ticket), shots]),
     prompt,
-  }) as QaOutput;
+  })) as QaOutput;
   writeFileSync(
     join(out, "comment.md"),
     renderQa(
@@ -137,4 +137,4 @@ const main = (): void => {
   );
 };
 
-if (import.meta.main) main();
+if (import.meta.main) await main();
