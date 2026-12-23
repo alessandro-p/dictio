@@ -59,6 +59,7 @@ async function submitNewGlossary(
 test("a person creates a glossary and sees it on home", async () => {
   const user = userEvent.setup();
   await openHome();
+  expect(screen.getByText("No glossaries yet.")).toBeTruthy();
 
   await submitNewGlossary(user, {
     name: "Trip to Rome",
@@ -67,6 +68,7 @@ test("a person creates a glossary and sees it on home", async () => {
   });
 
   const card = await screen.findByRole("listitem");
+  expect(screen.queryByText("No glossaries yet.")).toBeNull();
   expect(within(card).getByText("Trip to Rome")).toBeTruthy();
   expect(within(card).getByText("Italian → English")).toBeTruthy();
   await expectNoAxeViolations();
