@@ -202,7 +202,7 @@ jobs:
           gh auth setup-git
           git push origin "$BRANCH"
 
-      # Draft until the reviewer posts its verdict, which marks it ready.
+      # Draft until it passes QA and review, or its one rework is spent.
       - name: Open the draft pull request
         id: pr
         env:

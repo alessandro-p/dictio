@@ -84,7 +84,8 @@ jobs:
           pull-request: ${{ github.event.pull_request.number }}
 
       # Anyone can comment on a public repo, so only the review workflow's
-      # reviews and QA reports by someone on the project count.
+      # reviews and QA reports by someone on the project count. The QA report
+      # must be on this commit: an older one may list what is already fixed.
       - name: Fetch the review and the QA report
         env:
           GH_TOKEN: ${{ github.token }}
@@ -107,9 +108,9 @@ jobs:
                   | "\n### `\(.path):\(.line // .original_line)`\n\n\(.body)"'
             printf '\n# QA report\n\n'
             gh api --paginate --slurp "repos/$GH_REPO/issues/$PR_NUMBER/comments" \
-              | jq -r 'add // [] | map(select(
+              | jq -r --arg sha "$HEAD_SHA" 'add // [] | map(select(
                     (.author_association | IN("OWNER", "MEMBER", "COLLABORATOR"))
-                    and (.body | startswith("## QA: "))) | .body)
+                    and (.body | startswith("## QA: ") and contains($sha))) | .body)
                   | last // "None."'
           } > "$reports"
           cat "$reports"

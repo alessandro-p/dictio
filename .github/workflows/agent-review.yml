@@ -115,13 +115,13 @@ jobs:
         run: |
           set -euo pipefail
           # The last QA report on this commit by someone on the project: anyone
-          # can comment on a public repo.
+          # can comment on a public repo. None, when the QA run failed, is no pass.
           qa="$(gh api --paginate --slurp "repos/$GH_REPO/issues/$PR_NUMBER/comments" \
             | jq -r --arg sha "$HEAD_SHA" 'add // [] | map(select(
                   (.author_association | IN("OWNER", "MEMBER", "COLLABORATOR"))
                   and (.body | startswith("## QA: ") and contains($sha))) | .body)
                 | last // ""')"
-          if [ "$REVIEW_PASSED" = true ] && [[ "$qa" != "## QA: FAIL"* ]]; then
+          if [ "$REVIEW_PASSED" = true ] && [[ "$qa" == "## QA: PASS"* ]]; then
             gh pr ready "$PR_NUMBER"
             gh pr edit "$PR_NUMBER" --remove-label agent:blocked
           elif [[ "$BRANCH" != agent/* ]]; then
