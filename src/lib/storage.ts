@@ -86,8 +86,9 @@ function createConnection() {
   });
 
   // Should another tab upgrade the database between the check below and the
-  // open, Dexie opens the newer one anyway. Failing its "ready" step, on every
-  // reopening, refuses that before any read or write runs.
+  // open, Dexie opens the newer one anyway. Failing its "ready" step refuses
+  // that before any read or write runs, though after any change Dexie made to
+  // the schema while opening.
   db.on(
     "ready",
     () => {
