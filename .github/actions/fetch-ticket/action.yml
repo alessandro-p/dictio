@@ -2,7 +2,8 @@ name: Fetch the ticket
 description: >-
   Writes an issue as Markdown for an agent to read: "# #12: Title", the body,
   then each comment by someone on the project. Anyone can write on a public
-  repo, so an issue or comment by anyone else is left out.
+  repo, so an issue or comment by anyone else is left out. Also writes the
+  issue's parent, its spec, to spec.md beside it, without comments.
 
 inputs:
   token:
@@ -35,6 +36,7 @@ runs:
       run: |
         set -euo pipefail
         mkdir -p "$(dirname "$TICKET")"
+        SPEC="$(dirname "$TICKET")/spec.md"
 
         if [ -z "$ISSUE" ]; then
           ISSUE=$(gh pr view "$PR_NUMBER" --json body --jq .body \
@@ -42,6 +44,7 @@ runs:
         fi
         if [ -z "$ISSUE" ]; then
           echo "No ticket: the pull request does not say which issue it closes." > "$TICKET"
+          echo "No spec: there is no ticket." > "$SPEC"
           cat "$TICKET"
           exit 0
         fi
@@ -68,3 +71,16 @@ runs:
           end
         ' "$issue" > "$TICKET"
         cat "$TICKET"
+
+        if [ "$(jq -r '.parent_issue_url // empty' "$issue")" ]; then
+          gh api "repos/$GH_REPO/issues/$ISSUE/parent" | jq -r '
+            if .author_association | IN("OWNER", "MEMBER", "COLLABORATOR") | not then
+              "No spec: #\(.number) was opened by someone outside the project, so it is not shown."
+            else
+              "# Spec #\(.number): \(.title)\n\nContext only: other tickets build the rest of it. Build only the ticket.\n\n\(.body // "")"
+            end
+          ' > "$SPEC"
+        else
+          echo "No spec: #$ISSUE has no parent issue." > "$SPEC"
+        fi
+        head -n 3 "$SPEC"
