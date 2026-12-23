@@ -15,7 +15,7 @@ const MODEL = "claude-opus-5-6";
 // Edits files, runs pnpm, and commits through the pre-commit hook. It doesn't
 // push: the workflow does that from another machine.
 // Flags: https://code.claude.com/docs/en/cli-reference
-const claudeArgs = (readDir: string): string[] => [
+export const builderArgs = (readDir: string): string[] => [
   // No permission checks, like the reference factory. An allowlist would not
   // hold here: `pnpm exec` runs any program. The wall is the workflow's job
   // split, which leaves this machine no secret but the Claude token.
@@ -40,7 +40,7 @@ const main = async (): Promise<void> => {
   const output = (await runClaude({
     model: MODEL,
     schema,
-    args: claudeArgs(dirname(ticket)),
+    args: builderArgs(dirname(ticket)),
     prompt,
   })) as ImplementOutput;
   // In the log too, so a run that commits nothing still says why.

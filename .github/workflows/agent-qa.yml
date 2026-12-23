@@ -64,7 +64,7 @@ jobs:
       - name: Checkout the tester from the base branch
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.pull_request.base.sha }}
+          ref: ${{ github.event.pull_request.base.ref }}
           path: .base
           sparse-checkout-cone-mode: false
           sparse-checkout: |
@@ -122,6 +122,7 @@ jobs:
         env:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           BASE_REF: ${{ github.event.pull_request.base.ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           TICKET: ${{ runner.temp }}/ticket/ticket.md
           QA_OUT: ${{ runner.temp }}/qa
         run: node .base/.github/factory/qa.ts

@@ -37,11 +37,16 @@ export type QaOutput = {
   screenshots: Screenshot[];
 };
 
-/** The comment body. Images link to `shots/<file>`, which `gh --attach` uploads. */
+/**
+ * The comment body. It names the commit, which is how the review workflow finds
+ * the report on the code it reviewed. Images link to `shots/<file>`, which
+ * `gh --attach` uploads.
+ */
 export const renderQa = (
   output: QaOutput,
   isSaved: (file: string) => boolean,
   runUrl: string,
+  commit: string,
 ): string => {
   const verdict = output.checks.every((check) => check.passed)
     ? "PASS"
@@ -69,7 +74,7 @@ export const renderQa = (
 
   sections.push(
     "---",
-    `Tested by the QA workflow ([logs](${runUrl})). It ran the pull request's build in a browser.`,
+    `Tested by the QA workflow ([logs](${runUrl})). It ran the build of ${commit} in a browser.`,
   );
   return `${sections.join("\n\n")}\n`;
 };
@@ -155,6 +160,7 @@ const main = async (): Promise<void> => {
       output,
       (file) => existsSync(join(shots, file)),
       required("RUN_URL"),
+      required("HEAD_SHA"),
     ),
   );
 };
