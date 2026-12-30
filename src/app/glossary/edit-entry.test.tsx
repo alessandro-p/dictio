@@ -411,6 +411,34 @@ test("an entry deleted while it is being edited closes its form, saying so", asy
   expect(screen.queryByText("This entry isn't here")).toBeNull();
 });
 
+test("saving an edit to an entry just deleted in another tab doesn't bring it back", async () => {
+  const user = userEvent.setup();
+  const id = await createGlossary();
+  await addEntry(id, casa);
+  await openRoute(`/glossary?id=${id}`);
+  await openEdit(user, "casa");
+  await fillEntry(user, { term: "mela" });
+  const { Dexie } = await import("dexie");
+  const otherTab = await new Dexie("dictio").open();
+  const finishOtherWrite = await keepDatabaseBusy();
+  // Queued ahead of the save, so the form is still open when Save is tapped.
+  const deleted = otherTab.transaction("rw", "glossaries", "entries", () =>
+    otherTab.table("entries").clear(),
+  );
+
+  await save(user);
+  finishOtherWrite();
+  await act(() => deleted);
+  // Reading waits for the save, which was queued before it.
+  const left = await otherTab.transaction("r", "entries", () =>
+    otherTab.table("entries").count(),
+  );
+  otherTab.close();
+
+  expect(left).toBe(0);
+  expect(await screen.findByText("No entries yet")).toBeTruthy();
+});
+
 test("an edit that finishes after its form was closed leaves the next one open", async () => {
   const user = userEvent.setup();
   const id = await createGlossary();
