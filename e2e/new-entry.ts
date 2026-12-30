@@ -8,7 +8,7 @@ export async function openNewEntry(page: Page) {
 
 export async function addEntry(page: Page, term: string, translation: string) {
   const sheet = await openNewEntry(page);
-  await sheet.getByLabel("Term").fill(term);
-  await sheet.getByLabel("Translation").fill(translation);
+  await sheet.getByLabel("Term", { exact: true }).fill(term);
+  await sheet.getByLabel("Translation 1", { exact: true }).fill(translation);
   await sheet.getByRole("button", { name: "Save" }).click();
 }

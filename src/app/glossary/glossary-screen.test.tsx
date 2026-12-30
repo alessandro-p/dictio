@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 
 import { expectNoAxeViolations } from "@/test/axe";
 import { openRoute } from "@/test/routes";
-import { seedDatabase } from "@/test/seed-database";
+import { createStores, seedDatabase, storedEntry } from "@/test/seed-database";
 
 const languages = { firstLanguage: "it", destinationLanguage: "en" };
 
@@ -81,10 +81,7 @@ test("another glossary's link never shows the first one's name", async () => {
 test("the entry count is of the glossary's own entries", async () => {
   const id = "8c5b1b8e-6d0f-4a51-9d5e-0d9f1c0f7a11";
   await seedDatabase(10, (database) => {
-    const glossaries = database.createObjectStore("glossaries", {
-      keyPath: "id",
-    });
-    glossaries.createIndex("nameKey", "nameKey", { unique: true });
+    const { glossaries, entries } = createStores(database);
     glossaries.add({
       ...languages,
       id,
@@ -92,11 +89,8 @@ test("the entry count is of the glossary's own entries", async () => {
       nameKey: "trip to rome",
       tint: "coral",
     });
-    const entries = database.createObjectStore("entries", { keyPath: "id" });
-    entries.createIndex("glossaryId", "glossaryId");
-    const text = { term: "casa", translations: ["house"] };
-    entries.add({ id: "1", glossaryId: id, ...text });
-    entries.add({ id: "2", glossaryId: "another", ...text });
+    entries.add(storedEntry("1", id, "casa"));
+    entries.add(storedEntry("2", "another", "casa"));
   });
 
   const page = await openRoute(`/glossary?id=${id}`);

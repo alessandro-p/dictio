@@ -6,6 +6,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
+import { Textarea } from "@/components/ui/textarea";
 import { TINTS } from "@/lib/tints";
 import { contrast, mix, paint, parseColour, type Colour } from "@/test/colour";
 
@@ -257,6 +258,7 @@ describe.each(["light", "dark"] as const)("in the %s theme", (theme) => {
 
   test.each([
     { field: "text field", element: <Input aria-label="Field" /> },
+    { field: "text area", element: <Textarea aria-label="Field" /> },
     { field: "select", element: <NativeSelect aria-label="Field" /> },
   ])("a $field's border, focus ring and text stand out", ({ element }) => {
     render(element);

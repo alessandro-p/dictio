@@ -8,6 +8,7 @@ import { browser } from "react-dom";
 import { z } from "zod";
 
 import { EntryCard } from "@/components/entry-card";
+import { EntryForm } from "@/components/entry-form";
 import { EntryList } from "@/components/entry-list";
 import { FormSheet } from "@/components/form-sheet";
 import { GlossarySummary } from "@/components/glossary-summary";
@@ -16,9 +17,9 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { openSheet } from "@/lib/sheet-url";
 import { useEntries, useGlossary } from "@/lib/storage";
 
+import { EditEntry } from "./edit-entry";
 import { GlossarySettings } from "./glossary-settings";
 import { GlossarySkeleton } from "./glossary-skeleton";
-import { NewEntryForm } from "./new-entry-form";
 
 const glossaryIdSchema = z.uuid();
 
@@ -32,6 +33,7 @@ export function GlossaryScreen() {
 function StoredGlossary({ id }: { id: string }) {
   const settingsRef = useRef<HTMLButtonElement>(null);
   const plusRef = useRef<HTMLButtonElement>(null);
+  const editButtons = useRef(new Map<string, HTMLButtonElement>());
   // Held here because the settings go as soon as the glossary does.
   const [isDeleting, startDeleting] = useTransition();
   const glossary = useGlossary(id);
@@ -73,6 +75,12 @@ function StoredGlossary({ id }: { id: string }) {
       <p className="mt-1 text-sm text-muted-foreground">
         <GlossarySummary glossary={glossary} />
       </p>
+      <EditEntry
+        glossary={glossary}
+        entries={entries}
+        // An entry further down the list than the cards go has no button yet.
+        findOpener={(id) => editButtons.current.get(id) ?? plusRef.current}
+      />
       {glossary.entryCount === 0 ? (
         <div className="flex flex-col gap-3 px-6 py-16 text-center">
           <p className="text-lg">No entries yet</p>
@@ -83,7 +91,17 @@ function StoredGlossary({ id }: { id: string }) {
       ) : (
         <div className="mt-6">
           <EntryList entries={entries}>
-            {(entry) => <EntryCard entry={entry} glossary={glossary} />}
+            {(entry) => (
+              <EntryCard
+                entry={entry}
+                glossary={glossary}
+                editRef={(button) => {
+                  if (!button) return;
+                  editButtons.current.set(entry.id, button);
+                  return () => void editButtons.current.delete(entry.id);
+                }}
+              />
+            )}
           </EntryList>
         </div>
       )}
@@ -104,7 +122,7 @@ function StoredGlossary({ id }: { id: string }) {
         onClick={() => openSheet("new-entry")}
       />
       <FormSheet name="new-entry" title="New entry" opener={plusRef}>
-        <NewEntryForm glossary={glossary} />
+        <EntryForm sheet="new-entry" glossary={glossary} />
       </FormSheet>
     </div>
   );

@@ -5,7 +5,7 @@ import { expect, test, vi } from "vitest";
 import { expectNoAxeViolations } from "@/test/axe";
 import { keepDatabaseBusy } from "@/test/busy-database";
 import { openRoute } from "@/test/routes";
-import { seedDatabase } from "@/test/seed-database";
+import { createStores, seedDatabase, storedEntry } from "@/test/seed-database";
 
 async function createGlossary(name: string) {
   const storage = await import("@/lib/storage");
@@ -235,12 +235,7 @@ const VERBS = "3f0d8a52-0a6b-4f0e-8a3c-5b8d7e6f9c21";
 /** "Trip to Rome" with this many entries, and "Verbs" with one. */
 async function seedGlossaries(romeEntries: number) {
   await seedDatabase(10, (database) => {
-    const glossaries = database.createObjectStore("glossaries", {
-      keyPath: "id",
-    });
-    glossaries.createIndex("nameKey", "nameKey", { unique: true });
-    const entries = database.createObjectStore("entries", { keyPath: "id" });
-    entries.createIndex("glossaryId", "glossaryId");
+    const { glossaries, entries } = createStores(database);
 
     const languages = { firstLanguage: "it", destinationLanguage: "en" };
     glossaries.add({
@@ -258,19 +253,9 @@ async function seedGlossaries(romeEntries: number) {
       tint: "green",
     });
     for (let entry = 0; entry < romeEntries; entry++) {
-      entries.add({
-        id: `rome-${entry}`,
-        glossaryId: ROME,
-        term: `term ${entry}`,
-        translations: ["translation"],
-      });
+      entries.add(storedEntry(`rome-${entry}`, ROME, `term ${entry}`));
     }
-    entries.add({
-      id: "verbs-0",
-      glossaryId: VERBS,
-      term: "andare",
-      translations: ["to go"],
-    });
+    entries.add(storedEntry("verbs-0", VERBS, "andare"));
   });
 }
 

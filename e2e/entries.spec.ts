@@ -19,11 +19,16 @@ async function openLargeGlossary(page: Page, entryCount: number) {
           const database = request.result;
           const transaction = database.transaction("entries", "readwrite");
           for (let entry = 1; entry <= entryCount; entry++) {
+            const term = `term ${String(entry).padStart(3, "0")}`;
             transaction.objectStore("entries").add({
               id: crypto.randomUUID(),
               glossaryId: id,
-              term: `term ${String(entry).padStart(3, "0")}`,
+              term,
+              termKey: term,
               translations: ["translation"],
+              exampleSentences: [],
+              note: "",
+              tags: [],
             });
           }
           transaction.onabort = () => reject(transaction.error);

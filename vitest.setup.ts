@@ -5,6 +5,7 @@ import { afterEach, vi } from "vitest";
 import { announceUrlChanges } from "@/test/navigation";
 
 vi.mock("next/navigation", () => import("@/test/navigation"));
+vi.mock("next/link", () => import("@/test/link"));
 announceUrlChanges();
 
 afterEach(async () => {

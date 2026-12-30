@@ -8,6 +8,7 @@ const sheetNameSchema = z.enum([
   "new-glossary",
   "glossary-settings",
   "new-entry",
+  "edit",
 ]);
 
 export type SheetName = z.infer<typeof sheetNameSchema>;
@@ -17,18 +18,58 @@ export function useOpenSheet(): SheetName | undefined {
   return sheetNameSchema.safeParse(useSearchParams().get("sheet")).data;
 }
 
+/**
+ * The entry whose edit form the URL asks for. Undefined when it asks for no
+ * edit form, null when it doesn't say for which entry.
+ */
+export function useEditedEntryId(): string | null | undefined {
+  const params = useSearchParams();
+  return useOpenSheet() === "edit" ? params.get("entry") : undefined;
+}
+
 /** Whether the URL asks for this sheet right now, for use in event handlers. */
 export function isSheetOpen(name: SheetName) {
   return new URLSearchParams(window.location.search).get("sheet") === name;
 }
 
 /** Opens a sheet over the current screen, as a new history entry. */
-export function openSheet(name: SheetName) {
+export function openSheet(name: Exclude<SheetName, "edit">) {
   // A double tap must not leave a second entry for Back to go through.
   if (isSheetOpen(name)) return;
-  const params = new URLSearchParams(window.location.search);
+  const params = paramsWithoutSheet();
   params.set("sheet", name);
   window.history.pushState({ openedSheet: true }, "", `?${params}`);
+}
+
+/** Opens an entry's edit form over the current screen, as `openSheet` does. */
+export function openEditSheet(entryId: string) {
+  const open = new URLSearchParams(window.location.search).get("entry");
+  if (isSheetOpen("edit") && open === entryId) return;
+  window.history.pushState({ openedSheet: true }, "", editSearch(entryId));
+}
+
+/**
+ * Has an entry's edit form take the place of the open sheet, history entry and
+ * all, so closing it leads to where closing the first one would have.
+ */
+export function switchToEditSheet(entryId: string) {
+  const { openedSheet } = window.history.state ?? {};
+  window.history.replaceState({ openedSheet }, "", editSearch(entryId));
+}
+
+function editSearch(entryId: string) {
+  const params = paramsWithoutSheet();
+  params.set("sheet", "edit");
+  params.set("entry", entryId);
+  return `?${params}`;
+}
+
+/** The parameters of the screen under the sheet. */
+function paramsWithoutSheet() {
+  const params = new URLSearchParams(window.location.search);
+  params.delete("sheet");
+  params.delete("entry");
+  return params;
 }
 
 let isLeaving = false;
@@ -48,9 +89,8 @@ export function closeSheet() {
 
   // The sheet was opened by a link, so the entry before it, if there is one,
   // isn't the screen underneath.
-  const { pathname, search } = window.location;
-  const params = new URLSearchParams(search);
-  params.delete("sheet");
+  const { pathname } = window.location;
+  const params = paramsWithoutSheet();
   window.history.replaceState(
     null,
     "",

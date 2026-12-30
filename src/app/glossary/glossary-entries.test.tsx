@@ -16,9 +16,7 @@ let isEndNear = false;
 class FakeIntersectionObserver {
   constructor(private readonly callback: IntersectionObserverCallback) {}
 
-  observe(target: Element) {
-    // Next.js watches links too, to prefetch them.
-    if (target.matches("a")) return;
+  observe() {
     endObservers.add(this);
     queueMicrotask(() => act(() => this.report()));
   }
@@ -67,10 +65,15 @@ async function createGlossary(
   });
   if (!created.ok) throw new Error(created.error);
   for (let entry = 1; entry <= entryCount; entry++) {
-    await storage.saveEntry(created.id, {
+    const saved = await storage.saveEntry({
+      glossaryId: created.id,
       term: termAt(entry),
-      translation: "translation",
+      translations: ["translation"],
+      exampleSentences: [],
+      note: "",
+      tags: [],
     });
+    if (!saved.ok) throw new Error(saved.error);
   }
   return created.id;
 }

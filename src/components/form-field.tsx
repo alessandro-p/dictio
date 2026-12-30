@@ -2,30 +2,40 @@ import { useId } from "react";
 
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 
+/** What ties a control to its label and error, to spread on the control. */
+export type ControlProps = {
+  id: string;
+  "aria-invalid": boolean;
+  "aria-describedby": string | undefined;
+};
+
 /** A labelled control with its error, which a screen reader reads out with it. */
 export function FormField({
   label,
+  actions,
   error,
   children,
 }: {
   label: string;
-  error: string | undefined;
-  children: (field: {
-    id: string;
-    "aria-invalid": boolean;
-    "aria-describedby": string | undefined;
-  }) => React.ReactNode;
+  /** Buttons that act on the whole field, beside its label. */
+  actions?: React.ReactNode;
+  error: React.ReactNode;
+  children: (control: ControlProps) => React.ReactNode;
 }) {
   const id = useId();
   const errorId = `${id}-error`;
+  const isInvalid = error !== undefined;
 
   return (
-    <Field data-invalid={error !== undefined}>
-      <FieldLabel htmlFor={id}>{label}</FieldLabel>
+    <Field data-invalid={isInvalid}>
+      <div className="flex items-center justify-between">
+        <FieldLabel htmlFor={id}>{label}</FieldLabel>
+        <div className="flex">{actions}</div>
+      </div>
       {children({
         id,
-        "aria-invalid": error !== undefined,
-        "aria-describedby": error && errorId,
+        "aria-invalid": isInvalid,
+        "aria-describedby": isInvalid ? errorId : undefined,
       })}
       <FieldError id={errorId}>{error}</FieldError>
     </Field>
