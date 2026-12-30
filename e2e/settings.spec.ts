@@ -36,7 +36,7 @@ for (const { device, name, theme } of [
 
     // Only the inline script is left to set the theme.
     await page.route("**/*.js", (route) => route.abort());
-    for (const path of ["/settings", "/"]) {
+    for (const path of ["/settings", "/", "/no-such-page"]) {
       await page.goto(path);
       await expect(html(page)).toHaveCSS("color-scheme", theme);
       expect(await background(page)).toBe(chosen);
