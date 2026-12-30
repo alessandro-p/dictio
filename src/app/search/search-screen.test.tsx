@@ -3,7 +3,7 @@ import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { expect, test, vi } from "vitest";
 
 import { expectNoAxeViolations } from "@/test/axe";
-import { keepDatabaseBusy } from "@/test/busy-database";
+import { holdListAfterDelete, keepDatabaseBusy } from "@/test/busy-database";
 import {
   card,
   field,
@@ -391,6 +391,9 @@ test.each([
     focus: async (user: UserEvent) => {
       await user.click(await searchField());
       await user.pointer({ keys: "[TouchA]", target: await picker("Tag") });
+      // A tap opens it only after 100 ms, even once a tag has been chosen by
+      // then. Nobody types and chooses that fast, but a test does.
+      await screen.findByRole("listbox");
     },
   },
   {
@@ -684,6 +687,21 @@ test.each([
   },
 );
 
+test("dismissing the bar while the deleted card is still listed gives a neighbour focus", async () => {
+  const user = userEvent.setup();
+  await saveGlossary([caffe, the, { term: "un bar" }]);
+  await searchFor(user, "bar");
+  await expectResults(["un bar", "caffè", "tè"]);
+  const finish = await holdListAfterDelete(() => press(user, "Delete tè"));
+
+  await user.click(await button("Dismiss"));
+  expect(terms()).toEqual(["un bar", "caffè", "tè"]);
+  finish();
+
+  await expectResults(["un bar", "caffè"]);
+  await expectFocusOn(() => button("Edit caffè"));
+});
+
 test("closing the bar gives the field focus when the entry isn't in the results", async () => {
   const user = userEvent.setup();
   await saveGlossary([caffe, the]);
@@ -887,6 +905,9 @@ test("another filter starts from the first results again", async () => {
 
   await choose(user, "Tag", "numbered");
 
-  await waitFor(() => expect(terms()).toHaveLength(50));
+  // Quick to look for. Reading 60 cards' terms again and again takes so long on
+  // a slow machine that the app doesn't get to show the results in time.
+  await waitFor(() => expect(screen.queryByText("term 60")).toBeNull());
+  expect(terms()).toHaveLength(50);
   expect(message()).toBe("60 entries found");
 });
