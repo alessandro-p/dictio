@@ -8,6 +8,7 @@ import { browser } from "react-dom";
 import { z } from "zod";
 
 import { EntryCard } from "@/components/entry-card";
+import { EntryList } from "@/components/entry-list";
 import { FormSheet } from "@/components/form-sheet";
 import { GlossarySummary } from "@/components/glossary-summary";
 import { PlusButton } from "@/components/plus-button";
@@ -72,21 +73,20 @@ function StoredGlossary({ id }: { id: string }) {
       <p className="mt-1 text-sm text-muted-foreground">
         <GlossarySummary glossary={glossary} />
       </p>
-      {glossary.entryCount === 0 && (
+      {glossary.entryCount === 0 ? (
         <div className="flex flex-col gap-3 px-6 py-16 text-center">
           <p className="text-lg">No entries yet</p>
           <p className="text-muted-foreground">
             Tap + below to add a term with its translation.
           </p>
         </div>
+      ) : (
+        <div className="mt-6">
+          <EntryList entries={entries}>
+            {(entry) => <EntryCard entry={entry} glossary={glossary} />}
+          </EntryList>
+        </div>
       )}
-      <ul className="mt-6 flex flex-col gap-4">
-        {entries.map((entry) => (
-          <li key={entry.id}>
-            <EntryCard entry={entry} glossary={glossary} />
-          </li>
-        ))}
-      </ul>
       <FormSheet
         name="glossary-settings"
         title="Glossary settings"

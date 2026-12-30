@@ -1,0 +1,126 @@
+import { act, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, expect, test, vi } from "vitest";
+
+import { expectNoAxeViolations } from "@/test/axe";
+import { openRoute } from "@/test/routes";
+
+const endObservers = new Set<FakeIntersectionObserver>();
+let isEndNear = false;
+
+/**
+ * jsdom has no layout, and so no IntersectionObserver. This one reports whether
+ * the end of the list is near on observing it, as browsers do, and then again
+ * when a test scrolls.
+ */
+class FakeIntersectionObserver {
+  constructor(private readonly callback: IntersectionObserverCallback) {}
+
+  observe(target: Element) {
+    // Next.js watches links too, to prefetch them.
+    if (target.matches("a")) return;
+    endObservers.add(this);
+    queueMicrotask(() => act(() => this.report()));
+  }
+
+  unobserve() {}
+
+  disconnect() {
+    endObservers.delete(this);
+  }
+
+  report() {
+    if (!endObservers.has(this)) return;
+    this.callback(
+      [{ isIntersecting: isEndNear } as IntersectionObserverEntry],
+      this as unknown as IntersectionObserver,
+    );
+  }
+}
+
+beforeEach(() => {
+  endObservers.clear();
+  isEndNear = false;
+  vi.stubGlobal("IntersectionObserver", FakeIntersectionObserver);
+});
+
+/** Scrolls near the end of the list, which more cards then push away again. */
+function scrollNearBottom() {
+  isEndNear = true;
+  act(() => {
+    endObservers.forEach((observer) => observer.report());
+    isEndNear = false;
+  });
+}
+
+async function createGlossary(entryCount: number) {
+  const storage = await import("@/lib/storage");
+  const created = await storage.createGlossary({
+    name: "My glossary",
+    firstLanguage: "it",
+    destinationLanguage: "en",
+  });
+  if (!created.ok) throw new Error(created.error);
+  for (let entry = 1; entry <= entryCount; entry++) {
+    await storage.saveEntry(created.id, {
+      term: termAt(entry),
+      translation: "translation",
+    });
+  }
+  return created.id;
+}
+
+/** "term 001", "term 002"… so that they sort as they count. */
+function termAt(position: number) {
+  return `term ${String(position).padStart(3, "0")}`;
+}
+
+function terms() {
+  return screen
+    .queryAllByRole("listitem")
+    .map((card) => within(card).getByRole("heading").textContent);
+}
+
+function firstTerms(count: number) {
+  return Array.from({ length: count }, (_, index) => termAt(index + 1));
+}
+
+test("a large glossary shows 50 entries, and 50 more each time the person nears the bottom", async () => {
+  const id = await createGlossary(120);
+  await openRoute(`/glossary?id=${id}`);
+
+  await screen.findByText("120 entries");
+  await waitFor(() => expect(terms()).toEqual(firstTerms(50)));
+  await expectNoAxeViolations();
+
+  scrollNearBottom();
+  expect(terms()).toEqual(firstTerms(100));
+
+  scrollNearBottom();
+  expect(terms()).toEqual(firstTerms(120));
+});
+
+test("entries keep coming while the bottom stays near, as on a tall screen", async () => {
+  const id = await createGlossary(120);
+  isEndNear = true;
+
+  await openRoute(`/glossary?id=${id}`);
+
+  await waitFor(() => expect(terms()).toEqual(firstTerms(120)));
+});
+
+test("opening and closing a sheet keeps the entries already shown", async () => {
+  const user = userEvent.setup();
+  const id = await createGlossary(120);
+  await openRoute(`/glossary?id=${id}`);
+  await screen.findByText("120 entries");
+  scrollNearBottom();
+  expect(terms()).toEqual(firstTerms(100));
+
+  await user.click(screen.getByRole("button", { name: "New entry" }));
+  await screen.findByRole("dialog", { name: "New entry" });
+  await user.keyboard("{Escape}");
+
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(terms()).toEqual(firstTerms(100));
+});
