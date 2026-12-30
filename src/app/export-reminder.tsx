@@ -18,6 +18,7 @@ import {
   today,
   type CalendarDate,
 } from "@/lib/calendar-date";
+import { ignoreSecondTap } from "@/lib/ignore-second-tap";
 import { snoozeExportReminder } from "@/lib/storage";
 import { useExport } from "@/lib/use-export";
 import { useToday } from "@/lib/use-today";
@@ -51,6 +52,7 @@ export function ExportReminder({
   if (!isDue) return null;
 
   async function handleDismiss() {
+    ignoreSecondTap();
     // Taken away first, so that a second failure is announced too.
     setDismissFailed(false);
     const result = await snoozeExportReminder(addDays(today(), REMINDER_DAYS));
