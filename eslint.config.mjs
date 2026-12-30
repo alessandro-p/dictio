@@ -15,7 +15,17 @@ const eslintConfig = defineConfig([
   {
     // Rules only: eslint-config-next already registers the plugin.
     files: ["**/*.{jsx,tsx}"],
-    rules: jsxA11y.flatConfigs.recommended.rules,
+    rules: {
+      ...jsxA11y.flatConfigs.recommended.rules,
+      // A bare severity would inherit eslint-config-next's img-only options.
+      "jsx-a11y/alt-text": [
+        "error",
+        {
+          elements: ["img", "object", "area", 'input[type="image"]'],
+          img: ["Image"],
+        },
+      ],
+    },
   },
   {
     files: ["**/*.test.{ts,tsx}"],
