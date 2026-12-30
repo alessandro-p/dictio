@@ -60,8 +60,8 @@ function MissingGlossary() {
     <div className="flex flex-col items-center gap-4 px-6 py-16 text-center">
       <h1 className="text-2xl">This glossary isn&apos;t here</h1>
       <p className="text-muted-foreground">
-        Glossaries live only in the browser that created them. This one was
-        deleted, or made in another browser.
+        Glossaries live only in the browser that created them. This one may have
+        been deleted, or made in another browser.
       </p>
       <Link href="/" className={buttonVariants()}>
         Go to your glossaries

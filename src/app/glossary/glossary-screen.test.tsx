@@ -52,7 +52,9 @@ test.each([
     }),
   ).toBeTruthy();
   expect(
-    screen.getByText(/live only in the browser that created them/),
+    screen.getByText(
+      "Glossaries live only in the browser that created them. This one may have been deleted, or made in another browser.",
+    ),
   ).toBeTruthy();
   expect(
     screen
