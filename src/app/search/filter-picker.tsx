@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { useRef, useState } from "react";
 
 import {
   Combobox,
@@ -32,18 +32,26 @@ export function FilterPicker({
   onChange: (value: string | undefined) => void;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const [isOpen, setIsOpen] = useState(false);
 
   return (
     <Combobox
       items={options}
       value={value ?? null}
       onValueChange={(chosen) => onChange(chosen ?? undefined)}
+      open={isOpen}
+      onOpenChange={setIsOpen}
       autoHighlight
     >
       <ComboboxInput
         aria-label={label}
         placeholder={placeholder}
         clearLabel={`Clear ${label.toLowerCase()} filter`}
+        onKeyDown={(event) => {
+          // Base UI closes the list once something else gets focus, which
+          // nothing does on a Tab past the page's last stop.
+          if (event.key === "Tab") setIsOpen(false);
+        }}
       />
       {/* Keeps the options inside the page's <main>, for people who go from one
           landmark to the next. */}

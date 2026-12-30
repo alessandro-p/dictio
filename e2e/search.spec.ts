@@ -86,3 +86,28 @@ test("a link straight to search opens it with its field focused", async ({
   await expect(prompt(page)).toBeVisible();
   await expect(searchField(page)).toBeFocused();
 });
+
+test("leaving a picker with Tab closes its list and brings back the page", async ({
+  page,
+}) => {
+  await page.goto("/search");
+  await expect(searchField(page)).toBeFocused();
+  await expect(filter(page, "Tag")).toBeVisible();
+  // To the Glossary field, then to the Tag field, the page's last stop.
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
+  await expect(filter(page, "Tag")).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(page.getByText("No tags found")).toBeVisible();
+  // While it is open, the rest of the page is hidden from screen readers.
+  await expect(searchField(page)).toHaveCount(0);
+
+  await page.keyboard.press("Tab");
+
+  await expect(page.getByText("No tags found")).toBeHidden();
+  await expect(filter(page, "Tag")).toHaveAttribute("aria-expanded", "false");
+  await expect(searchField(page)).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "Back to your glossaries" }),
+  ).toBeVisible();
+});
