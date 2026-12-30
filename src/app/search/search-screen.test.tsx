@@ -3,6 +3,7 @@ import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { expect, test, vi } from "vitest";
 
 import { expectNoAxeViolations } from "@/test/axe";
+import { keepDatabaseBusy } from "@/test/busy-database";
 import {
   card,
   field,
@@ -220,6 +221,25 @@ test("search opened from a glossary is filtered to it until the filter is cleare
   await user.clear(await searchField());
   expect(message()).toBe(PROMPT);
   expect(url()).toBe("/search");
+});
+
+test("search opened from a glossary says it is loading until its entries are read", async () => {
+  const user = userEvent.setup();
+  const id = await saveGlossary([caffe]);
+  await openRoute(`/glossary?id=${id}`);
+  const link = await screen.findByRole("link", {
+    name: "Search this glossary",
+  });
+  const finish = await keepDatabaseBusy("entries");
+
+  await user.click(link);
+
+  await searchField("this");
+  // Not the prompt: without a query, the glossary's entries are on their way.
+  expect(message()).toBe("Loading your entries…");
+
+  finish();
+  await expectResults(["caffè"]);
 });
 
 test("search opened from home after a glossary's isn't filtered", async () => {
@@ -755,6 +775,29 @@ test("editing keeps the filters, and an entry they leave out can be edited too",
   expect(screen.queryByRole("dialog")).toBeNull();
   expect((await picker("Glossary")).value).toBe("Trip to Rome");
   expect((await picker("Tag")).value).toBe("Drinks");
+});
+
+// Without a result for it, the entry that the link leads to has to be read.
+test("an entry that the filters leave out isn't said to be missing while it is read", async () => {
+  const user = userEvent.setup();
+  await saveGlossary([caffe, { term: "casa" }]);
+  await openRoute("/search");
+  await choose(user, "Tag", "Drinks");
+  await openEdit(user, "caffè");
+  await fillEntry(user, { term: "casa" });
+  await save(user);
+  const link = await screen.findByRole("link", {
+    name: "Edit the existing entry",
+  });
+  const finish = await keepDatabaseBusy("entries");
+
+  await user.click(link);
+
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(screen.queryByText("This entry isn't here")).toBeNull();
+
+  finish();
+  await waitFor(() => expect(field("Term").value).toBe("casa"));
 });
 
 test("an edit that takes an entry out of the filter gives the field focus", async () => {

@@ -315,6 +315,59 @@ test.each(["glossaries", "entries"])(
   },
 );
 
+test.each([
+  // The index of tags, read key by key.
+  { read: "tags", method: "openKeyCursor" as const, index: "tags" },
+  // By tag through a cursor, and by glossary all at once.
+  { read: "entries with a tag", method: "openCursor" as const, index: "tags" },
+  {
+    read: "entries in a glossary",
+    method: "getAll" as const,
+    index: "glossaryId",
+  },
+])(
+  "search's read of the $read failing gets the same notice",
+  async ({ method, index }) => {
+    const user = userEvent.setup();
+    const glossaryId = await saveGlossary();
+    const { saveEntry } = await import("@/lib/storage");
+    await saveEntry({
+      glossaryId,
+      term: "casa",
+      translations: ["house"],
+      exampleSentences: [],
+      note: "",
+      tags: ["home"],
+    });
+    const original = IDBIndex.prototype[method] as (
+      ...args: unknown[]
+    ) => IDBRequest;
+    const read = vi
+      .spyOn(IDBIndex.prototype, method)
+      .mockImplementation(function (this: IDBIndex, ...args: unknown[]) {
+        return this.name === index ? failToRead() : original.apply(this, args);
+      });
+    const { startSearchIn } = await import("@/lib/search-start");
+    if (index === "glossaryId") startSearchIn(glossaryId);
+    const { default: RootLayout } = await import("./layout");
+    const { default: SearchPage } = await import("./search/page");
+
+    render(
+      <RootLayout params={Promise.resolve({})}>
+        <SearchPage />
+      </RootLayout>,
+      { container: document },
+    );
+    if (method === "openCursor") {
+      await user.click(await screen.findByRole("combobox", { name: "Tag" }));
+      await user.click(await screen.findByRole("option", { name: "home" }));
+    }
+
+    await expectBlockingNotice("dictio can't store data in this browser.");
+    expect(read).toHaveBeenCalled();
+  },
+);
+
 /** A glossary saved on an earlier visit. */
 async function saveGlossary() {
   const { createGlossary } = await import("@/lib/storage");
