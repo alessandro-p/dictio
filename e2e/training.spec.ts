@@ -58,6 +58,11 @@ test("Train starts a new session, while Back returns to the last one", async ({
 
   await page.goBack();
   await expect(button(page, "Show translations")).toBeFocused();
+  await button(page, "Show translations").click();
+  await page.getByRole("link", { name: "Close training" }).click();
+  await expect(train(page)).toBeVisible();
+  await page.goBack();
+  await expect(button(page, "I knew it")).toBeFocused();
   await button(page, "End session").click();
   const score = (text: string) => page.getByRole("heading", { name: text });
   await expect(score("You knew 0 of 1")).toBeVisible();

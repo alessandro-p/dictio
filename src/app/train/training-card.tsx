@@ -80,7 +80,11 @@ export function TrainingCard({
       <div className="sticky bottom-0 -mx-4 -mb-4 flex gap-3 bg-background p-4 *:flex-1">
         {isRevealed ? (
           <>
-            <Button size="lg" onClick={unlessDoubleClick(() => onAnswer(true))}>
+            <Button
+              ref={nextRef}
+              size="lg"
+              onClick={unlessDoubleClick(() => onAnswer(true))}
+            >
               I knew it
             </Button>
             <Button
