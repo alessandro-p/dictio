@@ -166,6 +166,23 @@ test("a choice that can't be stored still applies, until the page is reloaded", 
   expect(chosen()).toBe("Dark");
 });
 
+test("a choice that can be stored replaces one that couldn't", async () => {
+  const user = userEvent.setup();
+  fakeDevice("light");
+  await openSettings();
+  vi.spyOn(Storage.prototype, "setItem").mockImplementationOnce(() => {
+    throw new DOMException("The disk is full", "QuotaExceededError");
+  });
+  await user.click(choice("Dark"));
+
+  await user.click(choice("Light"));
+
+  expect(chosen()).toBe("Light");
+  expect(shownTheme()).toBe("light");
+  reloadUpToFirstPaint();
+  expect(shownTheme()).toBe("light");
+});
+
 test("a browser that blocks localStorage still follows the device", async () => {
   fakeDevice("dark");
   vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
