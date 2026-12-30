@@ -905,6 +905,9 @@ test("another filter starts from the first results again", async () => {
 
   await choose(user, "Tag", "numbered");
 
-  await waitFor(() => expect(terms()).toHaveLength(50));
+  // Quick to look for. Reading 60 cards' terms again and again takes so long on
+  // a slow machine that the app doesn't get to show the results in time.
+  await waitFor(() => expect(screen.queryByText("term 60")).toBeNull());
+  expect(terms()).toHaveLength(50);
   expect(message()).toBe("60 entries found");
 });
