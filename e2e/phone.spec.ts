@@ -1,5 +1,6 @@
 import { devices, expect, test, type Page } from "@playwright/test";
 
+import { addEntry, openNewEntry } from "./new-entry";
 import { createGlossary, openNewGlossary } from "./new-glossary";
 
 test.use(devices["Pixel 7"]);
@@ -43,7 +44,15 @@ test("everything to tap is at least 44px", async ({ page }) => {
   await expect(
     page.getByRole("heading", { level: 1, name: "A" }),
   ).toBeVisible();
+  await addEntry(page, "casa", "house");
+  await expect(page.getByRole("heading", { name: "casa" })).toBeVisible();
   expect(await smallTargets(page, "main")).toEqual([]);
+
+  const newEntry = await openNewEntry(page);
+  await expect(newEntry).toBeVisible();
+  expect(await smallTargets(page, "dialog")).toEqual([]);
+  await newEntry.getByRole("button", { name: "Close" }).click();
+  await expect(newEntry).toBeHidden();
 
   await page.getByRole("button", { name: "Glossary settings" }).click();
   await expect(page.getByRole("dialog")).toBeVisible();

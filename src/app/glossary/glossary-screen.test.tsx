@@ -94,8 +94,9 @@ test("the entry count is of the glossary's own entries", async () => {
     });
     const entries = database.createObjectStore("entries", { keyPath: "id" });
     entries.createIndex("glossaryId", "glossaryId");
-    entries.add({ id: "1", glossaryId: id });
-    entries.add({ id: "2", glossaryId: "another" });
+    const text = { term: "casa", translations: ["house"] };
+    entries.add({ id: "1", glossaryId: id, ...text });
+    entries.add({ id: "2", glossaryId: "another", ...text });
   });
 
   const page = await openRoute(`/glossary?id=${id}`);

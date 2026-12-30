@@ -44,8 +44,10 @@ type GlossaryRecord = NewGlossary & { id: string; tint: Tint };
 export type Glossary = GlossaryRecord & { entryCount: number };
 
 /** A message for each field that breaks a rule. */
-export type GlossaryFieldErrors = {
-  [field in keyof NewGlossary]?: string | undefined;
+export type GlossaryFieldErrors = FieldErrors<NewGlossary>;
+
+type FieldErrors<Values> = {
+  [field in keyof Values]?: string | undefined;
 };
 
 /** Why a glossary wasn't saved. */
@@ -59,11 +61,38 @@ type StoredGlossary = GlossaryRecord & {
   nameKey: string;
 };
 
-type StoredEntry = { id: string; glossaryId: string };
+const newEntrySchema = z.object({
+  term: entryTextSchema("term"),
+  translation: entryTextSchema("translation"),
+});
+
+function entryTextSchema(name: string) {
+  return z
+    .string()
+    .trim()
+    .min(1, `Enter a ${name}.`)
+    .max(200, `The ${name} is too long. Use 200 characters or fewer.`);
+}
+
+/** A message for each field that breaks a rule. */
+export type EntryFieldErrors = FieldErrors<z.infer<typeof newEntrySchema>>;
+
+/** Why an entry wasn't saved. */
+export type EntryFailure =
+  | { ok: false; error: "invalid"; fields: EntryFieldErrors }
+  | { ok: false; error: "storage-failed" };
+
+export type Entry = {
+  id: string;
+  glossaryId: string;
+  term: string;
+  /** In the order the person chose, the first being the primary one. */
+  translations: string[];
+};
 
 class DictioDatabase extends Dexie {
   declare readonly glossaries: Table<StoredGlossary, string>;
-  declare readonly entries: Table<StoredEntry, string>;
+  declare readonly entries: Table<Entry, string>;
 
   constructor() {
     super("dictio");
@@ -233,6 +262,22 @@ export function useGlossary(id: string): Glossary | null | undefined {
   return read?.id === id ? read.glossary : undefined;
 }
 
+/** A glossary's entries, alphabetical by term. Undefined while loading. */
+export function useEntries(glossaryId: string): Entry[] | undefined {
+  const read = useLiveQuery(async () => {
+    const db = await openDatabase();
+    const entries = await db.entries
+      .where({ glossaryId })
+      .toArray()
+      .catch(reportFailedRead);
+    entries.sort((a, b) => alphabetical.compare(a.term, b.term));
+    return { glossaryId, entries };
+  }, [glossaryId]);
+
+  // As in useGlossary, the last glossary's entries may still be here.
+  return read?.glossaryId === glossaryId ? read.entries : undefined;
+}
+
 /**
  * A live query's rejection is thrown while rendering, which would replace the
  * whole layout, notice included. So a failed read becomes the database state,
@@ -253,13 +298,7 @@ export async function createGlossary(
 ): Promise<{ ok: true; id: string } | GlossaryFailure> {
   const parsed = newGlossarySchema.safeParse(values);
   if (!parsed.success) {
-    const { fieldErrors } = z.flattenError(parsed.error);
-    const fields: GlossaryFieldErrors = {};
-    for (const field of newGlossarySchema.keyof().options) {
-      const message = fieldErrors[field]?.[0];
-      if (message) fields[field] = message;
-    }
-    return { ok: false, error: "invalid", fields };
+    return { ok: false, error: "invalid", fields: fieldErrors(parsed.error) };
   }
 
   try {
@@ -326,6 +365,66 @@ export async function deleteGlossary(
     return { ok: true };
   } catch {
     return { ok: false, error: "storage-failed" };
+  }
+}
+
+/** The first message for each field that breaks a rule. */
+function fieldErrors<Values>(error: z.ZodError<Values>): FieldErrors<Values> {
+  const fields: FieldErrors<Values> = {};
+  for (const { path, message } of error.issues) {
+    const field = path[0] as keyof Values;
+    fields[field] ??= message;
+  }
+  return fields;
+}
+
+/**
+ * Adds an entry to a glossary from form values, checking every entry rule. The
+ * first one asks the browser to keep dictio's data.
+ */
+export async function saveEntry(
+  glossaryId: string,
+  values: unknown,
+): Promise<{ ok: true } | EntryFailure> {
+  const parsed = newEntrySchema.safeParse(values);
+  if (!parsed.success) {
+    return { ok: false, error: "invalid", fields: fieldErrors(parsed.error) };
+  }
+
+  const { term, translation } = parsed.data;
+  let isFirst = false;
+  try {
+    // Inside the try: browsers only offer randomUUID over HTTPS or localhost.
+    const id = crypto.randomUUID();
+    const db = await openDatabase();
+    await db.transaction("rw", db.glossaries, db.entries, async () => {
+      // Another tab may have deleted it, and nothing would show or delete the
+      // entry then.
+      if (!(await db.glossaries.get(glossaryId))) {
+        throw new Error("The entry's glossary is gone");
+      }
+      isFirst = (await db.entries.count()) === 0;
+      await db.entries.add({
+        id,
+        glossaryId,
+        term,
+        translations: [translation],
+      });
+    });
+  } catch {
+    return { ok: false, error: "storage-failed" };
+  }
+  // Not waited for: Firefox asks the person, who may take their time.
+  if (isFirst) void askToPersist();
+  return { ok: true };
+}
+
+/** Asks the browser not to clear dictio's data when it runs out of space. */
+async function askToPersist() {
+  try {
+    await navigator.storage.persist();
+  } catch {
+    // The browser can't, or won't. The entry is saved either way.
   }
 }
 
