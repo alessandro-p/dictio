@@ -1,12 +1,13 @@
 "use client";
 
 import { useState } from "react";
+import { flushSync } from "react-dom";
 
 import { isSheetOpen, type SheetName } from "@/lib/sheet-url";
 
 /**
  * Submits a form in a sheet: saves its values, then either moves on or keeps
- * the form open with the reason it failed.
+ * the form open with the reason it failed, taking the person to it.
  */
 export function useSheetSave<
   Failure extends { ok: false },
@@ -33,15 +34,20 @@ export function useSheetSave<
     const form = event.currentTarget;
     setIsSaving(true);
     const result = await save(new FormData(form));
+    // Closed meanwhile, the sheet that is open now is another one. The form
+    // leaves the page a moment after the URL changes, so both are asked.
+    const isStillOpen = () => form.isConnected && isSheetOpen(sheet);
     if (result.ok) {
-      // Closed meanwhile, the sheet that is open now is another one. The form
-      // leaves the page a moment after the URL changes, so both are asked.
-      if (form.isConnected && isSheetOpen(sheet)) onSaved(result);
+      if (isStillOpen()) onSaved(result);
       return;
     }
 
-    setIsSaving(false);
-    setFailure(result);
+    // Rendered at once, so that the message is there to go to.
+    flushSync(() => {
+      setIsSaving(false);
+      setFailure(result);
+    });
+    if (isStillOpen()) goToFailure(form);
   }
 
   return {
@@ -49,4 +55,15 @@ export function useSheetSave<
     failure,
     handleSubmit,
   };
+}
+
+/**
+ * Focuses the first invalid field and brings the first message into view, either
+ * of which may be out of sight in a long form. A failure that no field can fix
+ * has only the message.
+ */
+function goToFailure(form: HTMLFormElement) {
+  form.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  // A tall field can fill the sheet, leaving its message below.
+  form.querySelector('[role="alert"]')?.scrollIntoView({ block: "nearest" });
 }

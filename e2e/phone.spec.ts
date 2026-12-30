@@ -126,6 +126,47 @@ test("every field has text of at least 16px", async ({ page }) => {
   expect(newEntry.filter(({ size }) => size < 16)).toEqual([]);
 });
 
+test("a refused save brings its message into view", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await createGlossary(page, "Trip to Rome");
+  await addEntry(page, "casa", "house");
+  await expect(page.getByRole("heading", { name: "casa" })).toBeVisible();
+  const sheet = await openNewEntry(page);
+  for (const item of ["example sentence", "tag"]) {
+    await sheet.getByRole("button", { name: `Add ${item}` }).click();
+  }
+  const term = sheet.getByLabel("Term", { exact: true });
+  const save = sheet.getByRole("button", { name: "Save" });
+  await term.fill("casa");
+  await sheet.getByLabel("Translation 1", { exact: true }).fill("house");
+  await sheet
+    .getByLabel("Example sentence 1", { exact: true })
+    .fill("La casa è grande.");
+  await sheet.getByLabel("Tag 1", { exact: true }).fill("home");
+
+  await save.click();
+
+  await expect(term).toBeFocused();
+  await expect(
+    sheet.getByText("This term is already in the glossary."),
+  ).toBeInViewport({ ratio: 1 });
+
+  // A message that belongs to no field is at the other end of the form.
+  await page.evaluate(() => {
+    IDBObjectStore.prototype.add = () => {
+      throw new DOMException("The disk is full", "QuotaExceededError");
+    };
+  });
+  await sheet.getByLabel("Note").fill("A line\n".repeat(20));
+  await term.fill("mela");
+  await expect(save).not.toBeInViewport();
+
+  await term.press("Enter");
+
+  await expect(sheet.getByText("Couldn't save.")).toBeInViewport({ ratio: 1 });
+});
+
 test("the sheet sits on the bottom edge, across the screen", async ({
   page,
 }) => {

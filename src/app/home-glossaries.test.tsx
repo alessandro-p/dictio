@@ -188,6 +188,7 @@ test("submitting an empty form asks for the name and both languages, and saves n
   await submitNewGlossary(user, {});
 
   expect(await describedBy("Name")).toBe("Enter a name.");
+  expect(document.activeElement).toBe(screen.getByLabelText("Name"));
   expect(await describedBy("First language")).toBe("Choose a first language.");
   expect(await describedBy("Destination language")).toBe(
     "Choose a destination language.",
@@ -248,6 +249,7 @@ test("a name already used is refused, ignoring case and surrounding spaces", asy
   expect(await describedBy("Name")).toBe(
     "You already have a glossary with this name.",
   );
+  expect(document.activeElement).toBe(screen.getByLabelText("Name"));
   await user.keyboard("{Escape}");
   await waitFor(() => expect(glossaryNames()).toEqual(["Trip to Rome"]));
 });

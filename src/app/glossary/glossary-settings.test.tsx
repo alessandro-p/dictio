@@ -145,6 +145,7 @@ test.each([
 
     expect((await screen.findByRole("alert")).textContent).toBe(message);
     expect(nameField().getAttribute("aria-invalid")).toBe("true");
+    expect(document.activeElement).toBe(nameField());
     expect(nameField().getAttribute("aria-describedby")).toBe(
       screen.getByRole("alert").id,
     );

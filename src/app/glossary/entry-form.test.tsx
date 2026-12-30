@@ -256,6 +256,7 @@ test("each field that is too long says so, naming itself", async () => {
   expect(errorAt("Tag 2")).toBe(
     "The tag is too long. Use 40 characters or fewer.",
   );
+  expect(document.activeElement).toBe(field("Term"));
   await expectNoAxeViolations();
 });
 
@@ -273,6 +274,7 @@ test("a tag with a comma is refused, and saved once the comma is gone", async ()
   await screen.findByRole("alert");
   expect(errorAt("Tag 1")).toBeUndefined();
   expect(errorAt("Tag 2")).toBe("A tag can't have commas.");
+  expect(document.activeElement).toBe(field("Tag 2"));
 
   // The error is about this tag, wherever it goes.
   await press(user, "Move tag 2 up");

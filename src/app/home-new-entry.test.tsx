@@ -118,6 +118,7 @@ test("an entry added from home goes into the chosen glossary", async () => {
     "Choose a glossary.",
   );
   expect(glossaryPicker().getAttribute("aria-invalid")).toBe("true");
+  expect(document.activeElement).toBe(glossaryPicker());
 
   await user.selectOptions(glossaryPicker(), "Verbs");
   await save(user);

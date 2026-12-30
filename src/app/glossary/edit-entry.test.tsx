@@ -150,6 +150,7 @@ test("the rules for a new entry hold for an edited one", async () => {
     "The note is too long. Use 2,000 characters or fewer.",
   );
   expect(errorAt("Tag 1")).toBe("A tag can't have commas.");
+  expect(document.activeElement).toBe(field("Term"));
   await user.keyboard("{Escape}");
   await expectClosedSheet(() => editButton("casa"));
 });
@@ -218,6 +219,7 @@ test("a new entry whose term exists is refused, with a link that edits the exist
 
   await screen.findByRole("alert");
   expect(errorAt("Term")).toBe(duplicate);
+  expect(document.activeElement).toBe(field("Term"));
   expect(field("Term").value).toBe("  CASA ");
   await expectNoAxeViolations();
 
