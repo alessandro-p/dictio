@@ -8,6 +8,7 @@ import { ScreenNotice } from "@/components/screen-notice";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { shuffle } from "@/lib/shuffle";
 import type { Entry, Glossary } from "@/lib/storage";
+import { useSinglePress } from "@/lib/use-single-press";
 
 import { TrainingCard } from "./training-card";
 import { TrainingResult } from "./training-result";
@@ -40,6 +41,8 @@ export function TrainingSession({
   const [session, setSession] = useState(() => startSession(entries));
   const { deck, answers, hasEnded } = session;
   const glossaryUrl = `/glossary?id=${glossary.id}`;
+  // Focus moves along with the session, so a held key would run through it.
+  useSinglePress();
 
   if (deck.length === 0) {
     // The first entry has come from another tab.

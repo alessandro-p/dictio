@@ -45,6 +45,39 @@ test("a session from the keyboard: focus moves along, up to the retry", async ({
   await expect(button(page, "Show translations")).toBeFocused();
 });
 
+test("a held Enter reveals or answers once, and presses nothing that gets focus", async ({
+  page,
+}) => {
+  await openGlossary(page, ["casa", "mela"]);
+  /** A key that is already down repeats, as when the person holds it. */
+  const pressAndHold = async (next: string) => {
+    await page.keyboard.down("Enter");
+    await expect(button(page, next)).toBeFocused();
+    // One repeat, as a second could undo what the first one did.
+    await page.keyboard.down("Enter");
+    await page.keyboard.up("Enter");
+    await expect(button(page, next)).toBeFocused();
+  };
+
+  await train(page).focus();
+  await pressAndHold("Show translations");
+  await expect(translations(page)).toBeHidden();
+  await pressAndHold("I knew it");
+  await expect(translations(page)).toBeVisible();
+  await pressAndHold("Show translations");
+  await expect(translations(page)).toBeHidden();
+
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Tab");
+  await pressAndHold("Train missed entries");
+  await expect(
+    page.getByRole("heading", { name: "You knew 1 of 2" }),
+  ).toBeVisible();
+
+  await page.keyboard.press("Enter");
+  await expect(button(page, "Show translations")).toBeFocused();
+});
+
 // Next.js keeps a screen's state after the person leaves it.
 test("Train starts a new session, while Back returns to the last one", async ({
   page,
