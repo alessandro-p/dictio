@@ -3,11 +3,14 @@ import { expect, test, type Page } from "@playwright/test";
 import { addEntry } from "./new-entry";
 import { createGlossary } from "./new-glossary";
 
+/** The link on home, or the one in a glossary, which filters by it. */
 const searchLink = (page: Page) =>
-  page.getByRole("link", { name: "Search every glossary" });
+  page.getByRole("link", { name: /^Search (every|this) glossary$/ });
 
-const searchField = (page: Page) =>
-  page.getByRole("searchbox", { name: "Search every glossary" });
+const searchField = (page: Page) => page.getByRole("searchbox");
+
+const filter = (page: Page, name: "Glossary" | "Tag") =>
+  page.getByRole("combobox", { name });
 
 const prompt = (page: Page) => page.getByText("Find an entry by its term");
 
@@ -24,6 +27,7 @@ test("search opens with its field focused, and the query never reaches a URL", a
   await createGlossaryWithEntry(page);
   await searchLink(page).click();
   await expect(searchField(page)).toBeFocused();
+  await expect(filter(page, "Glossary")).toHaveValue("Trip to Rome");
   await expect(page).toHaveURL("/search");
   const requested: string[] = [];
   page.on("request", (request) => requested.push(request.url()));
@@ -62,6 +66,7 @@ test("coming back finds the search as it was, and opening it anew starts afresh"
 
   await page.goBack();
   await expect(searchField(page)).toHaveValue("coffee");
+  await expect(filter(page, "Glossary")).toHaveValue("Trip to Rome");
   await expect(page.getByRole("button", { name: "Edit caffè" })).toBeVisible();
   await expect(searchField(page)).not.toBeFocused();
 
@@ -69,6 +74,7 @@ test("coming back finds the search as it was, and opening it anew starts afresh"
   await searchLink(page).click();
   await expect(searchField(page)).toBeFocused();
   await expect(searchField(page)).toHaveValue("");
+  await expect(filter(page, "Glossary")).toHaveValue("");
   await expect(prompt(page)).toBeVisible();
 });
 
@@ -79,4 +85,47 @@ test("a link straight to search opens it with its field focused", async ({
 
   await expect(prompt(page)).toBeVisible();
   await expect(searchField(page)).toBeFocused();
+});
+
+test("leaving a picker with Tab closes its list and brings back the page", async ({
+  page,
+}) => {
+  await page.goto("/search");
+  await expect(searchField(page)).toBeFocused();
+  await expect(filter(page, "Tag")).toBeVisible();
+  // To the Glossary field, then to the Tag field, the page's last stop.
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
+  await expect(filter(page, "Tag")).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(page.getByText("No tags found")).toBeVisible();
+  // While it is open, the rest of the page is hidden from screen readers.
+  await expect(searchField(page)).toHaveCount(0);
+
+  await page.keyboard.press("Tab");
+
+  await expect(page.getByText("No tags found")).toBeHidden();
+  await expect(filter(page, "Tag")).toHaveAttribute("aria-expanded", "false");
+  await expect(searchField(page)).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "Back to your glossaries" }),
+  ).toBeVisible();
+});
+
+// Chromium drops a selection that was pressed on, after the click.
+test("typing after a click on a picker that has focus replaces its choice", async ({
+  page,
+}) => {
+  await createGlossaryWithEntry(page);
+  await searchLink(page).click();
+  const glossary = filter(page, "Glossary");
+  await glossary.click();
+  await page.getByRole("option", { name: "Trip to Rome" }).click();
+  await expect(page.getByRole("listbox")).toBeHidden();
+  await expect(glossary).toBeFocused();
+
+  await glossary.click();
+  await page.keyboard.type("Ro");
+
+  await expect(glossary).toHaveValue("Ro");
 });

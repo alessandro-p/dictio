@@ -11,14 +11,19 @@ import { createGlossary, openNewGlossary } from "./new-glossary";
 
 test.use(devices["Pixel 7"]);
 
-/** Every button, field and link in part of the page that is under 44×44px. */
+/**
+ * Every button, field and link in part of the page that is under 44×44px, but
+ * for the hidden fields where Base UI keeps a combobox's value.
+ */
 async function smallTargets(
   page: Page,
-  within: "main" | "menu" | "dialog" | "alertdialog" | "region",
+  within: "main" | "menu" | "dialog" | "alertdialog" | "region" | "listbox",
 ) {
   const targets = page
     .getByRole(within)
-    .locator("button, input, select, textarea, a, [role=menuitem]")
+    .locator(
+      "button, input:not([aria-hidden=true]), select, textarea, a, [role=menuitem], [role=option]",
+    )
     .filter({ visible: true });
   await expect(targets).not.toHaveCount(0);
   return targets.evaluateAll((elements) =>
@@ -94,7 +99,14 @@ test("everything to tap is at least 44px", async ({ page }) => {
   await page.getByRole("link", { name: "Search every glossary" }).click();
   await page.getByRole("searchbox").fill("casa");
   await expect(page.getByRole("button", { name: "Edit casa" })).toBeVisible();
-  expect(await smallTargets(page, "main")).toEqual([]);
+  // Its options, and the button that clears it.
+  const filter = page.getByRole("combobox", { name: "Glossary" });
+  await filter.click();
+  await expect.poll(() => smallTargets(page, "listbox")).toEqual([]);
+  await page.getByRole("option", { name: "A" }).click();
+  await expect(filter).toHaveValue("A");
+  // The filtered results take the place of the ones before.
+  await expect.poll(() => smallTargets(page, "main")).toEqual([]);
 });
 
 /** Where something is on the screen. */
@@ -186,6 +198,12 @@ test("every field has text of at least 16px", async ({ page }) => {
 
   await page.goto("/search");
   await expect(page.getByRole("searchbox")).toHaveCSS("font-size", "16px");
+  for (const name of ["Glossary", "Tag"]) {
+    await expect(page.getByRole("combobox", { name })).toHaveCSS(
+      "font-size",
+      "16px",
+    );
+  }
 });
 
 test("a refused save brings its message into view", async ({ page }) => {

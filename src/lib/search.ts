@@ -1,45 +1,96 @@
 import type { Entry } from "@/lib/storage";
 
-/** The entries that have every word of a query in some text, best match first. */
+/**
+ * Which of an entry's texts have a word of the query, those of a list by their
+ * position. The term and translations are left out, as they lead the card.
+ */
+export type EntryMatches = {
+  tags: boolean[];
+  note: boolean;
+  exampleSentences: boolean[];
+};
+
+const NO_MATCHES: EntryMatches = {
+  tags: [],
+  note: false,
+  exampleSentences: [],
+};
+
+/**
+ * The entries that have every word of a query in some text, best match first,
+ * with what matched in each. A blank query leaves them all, as they were.
+ */
 export function searchEntries(
   /** In `compareEntries` order, which entries that match equally well keep. */
   entries: Entry[],
   query: string,
-): Entry[] {
+): ReadonlyMap<Entry, EntryMatches> {
   const words = normalise(query).split(/\s+/).filter(Boolean);
-  if (words.length === 0) return [];
+  if (words.length === 0) {
+    return new Map(entries.map((entry) => [entry, NO_MATCHES]));
+  }
 
+  const hasAnyWord = (text: string) =>
+    words.some((word) => text.includes(word));
   const matches = entries.flatMap((entry) => {
-    const fields = searchableFields(entry);
+    const texts = normalisedTexts(entry);
+    // The best field to match comes first.
+    const fields = [
+      texts.term,
+      texts.translations,
+      texts.tags,
+      texts.note,
+      texts.exampleSentences,
+    ];
     const ranks = words.map((word) =>
-      fields.findIndex((field) => field.includes(word)),
+      fields.findIndex((field) => field.some((text) => text.includes(word))),
     );
-    return ranks.includes(-1) ? [] : [{ entry, rank: Math.min(...ranks) }];
+    if (ranks.includes(-1)) return [];
+    return [
+      {
+        entry,
+        rank: Math.min(...ranks),
+        matches: {
+          tags: texts.tags.map(hasAnyWord),
+          note: texts.note.some(hasAnyWord),
+          exampleSentences: texts.exampleSentences.map(hasAnyWord),
+        },
+      },
+    ];
   });
-  return matches.sort((a, b) => a.rank - b.rank).map(({ entry }) => entry);
+  return new Map(
+    matches
+      .sort((a, b) => a.rank - b.rank)
+      .map(({ entry, matches }) => [entry, matches]),
+  );
 }
 
 /**
  * Kept, because every keystroke goes through every entry. A live query reads
  * new objects after each change, so none of these is ever out of date.
  */
-const fieldsByEntry = new WeakMap<Entry, string[]>();
+const textsByEntry = new WeakMap<
+  Entry,
+  ReturnType<typeof readNormalisedTexts>
+>();
 
-/** The best field to match comes first. */
-function searchableFields(entry: Entry) {
-  let fields = fieldsByEntry.get(entry);
-  if (!fields) {
-    // Words have no space in them, so none matches across a line break.
-    fields = [
-      entry.term,
-      entry.translations.join("\n"),
-      entry.tags.join("\n"),
-      entry.note,
-      entry.exampleSentences.join("\n"),
-    ].map(normalise);
-    fieldsByEntry.set(entry, fields);
+function normalisedTexts(entry: Entry) {
+  let texts = textsByEntry.get(entry);
+  if (!texts) {
+    texts = readNormalisedTexts(entry);
+    textsByEntry.set(entry, texts);
   }
-  return fields;
+  return texts;
+}
+
+function readNormalisedTexts(entry: Entry) {
+  return {
+    term: [normalise(entry.term)],
+    translations: entry.translations.map(normalise),
+    tags: entry.tags.map(normalise),
+    note: [normalise(entry.note)],
+    exampleSentences: entry.exampleSentences.map(normalise),
+  };
 }
 
 /**

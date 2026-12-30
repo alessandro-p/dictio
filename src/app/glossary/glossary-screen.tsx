@@ -15,6 +15,7 @@ import { FormSheet } from "@/components/form-sheet";
 import { GlossarySummary } from "@/components/glossary-summary";
 import { PlusButton } from "@/components/plus-button";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { startSearchIn } from "@/lib/search-start";
 import { openSheet } from "@/lib/sheet-url";
 import { compareEntries, useEntries, useGlossary } from "@/lib/storage";
 import { useFocusAfterUndo } from "@/lib/undo";
@@ -78,7 +79,8 @@ function StoredGlossary({ id }: { id: string }) {
         </h1>
         <Link
           href="/search"
-          aria-label="Search every glossary"
+          aria-label="Search this glossary"
+          onNavigate={() => startSearchIn(id)}
           className={buttonVariants({
             variant: "ghost",
             size: "icon",
@@ -103,7 +105,9 @@ function StoredGlossary({ id }: { id: string }) {
       </p>
       <EditEntry
         entries={entries}
-        findGlossary={() => glossary}
+        findGlossary={({ glossaryId }) =>
+          glossaryId === id ? glossary : undefined
+        }
         // An entry further down the list than the cards go has no button yet.
         findOpener={(id) => editButtons.find(id) ?? plusRef.current}
       />

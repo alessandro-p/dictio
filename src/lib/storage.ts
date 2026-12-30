@@ -6,7 +6,7 @@ import { useMemo, useSyncExternalStore } from "react";
 import { z } from "zod";
 
 import { LANGUAGES } from "@/lib/languages";
-import { searchEntries } from "@/lib/search";
+import { searchEntries, type EntryMatches } from "@/lib/search";
 import { leastUsedTint, type Tint } from "@/lib/tints";
 
 const glossaryNameSchema = z
@@ -163,7 +163,7 @@ class DictioDatabase extends Dexie {
     super("dictio");
     this.version(1).stores({
       glossaries: "id, &nameKey",
-      entries: "id, glossaryId, &[glossaryId+termKey]",
+      entries: "id, glossaryId, *tags, &[glossaryId+termKey]",
       settings: "key",
     });
   }
@@ -288,11 +288,11 @@ const alphabetical = new Intl.Collator("en");
 /** Every glossary, alphabetical by name. Undefined while loading. */
 export function useGlossaries(): Glossary[] | undefined {
   return useLiveQuery(async () => {
-    const glossaries = await readGlossaries(await openDatabase());
-    return glossaries.sort((a, b) => alphabetical.compare(a.name, b.name));
+    return readGlossaries(await openDatabase());
   });
 }
 
+/** Every glossary, alphabetical by name. */
 async function readGlossaries(db: DictioDatabase): Promise<Glossary[]> {
   // One read after the other. Started together, whichever fails second can
   // hide why the first one did.
@@ -306,10 +306,12 @@ async function readGlossaries(db: DictioDatabase): Promise<Glossary[]> {
   for (const id of entryGlossaryIds) {
     entryCounts.set(id, (entryCounts.get(id) ?? 0) + 1);
   }
-  return glossaries.map((glossary) => ({
-    ...glossary,
-    entryCount: entryCounts.get(glossary.id) ?? 0,
-  }));
+  return glossaries
+    .map((glossary) => ({
+      ...glossary,
+      entryCount: entryCounts.get(glossary.id) ?? 0,
+    }))
+    .sort((a, b) => alphabetical.compare(a.name, b.name));
 }
 
 /** One glossary. Undefined while loading, null if this browser hasn't got it. */
@@ -351,30 +353,135 @@ export function useEntries(glossaryId: string): Entry[] | undefined {
   return read?.glossaryId === glossaryId ? read.entries : undefined;
 }
 
-export type Search = {
-  /** The entries that match the query, best match first. */
-  results: Entry[];
-  /** Every entry, in `compareEntries` order. */
-  entries: Entry[];
-  /** Every glossary, by id. */
-  glossaries: ReadonlyMap<string, Glossary>;
+/**
+ * One entry. Undefined while loading or without an id, null if this browser
+ * hasn't got it.
+ */
+export function useEntry(id: string | undefined): Entry | null | undefined {
+  const read = useLiveQuery(async () => {
+    if (id === undefined) return undefined;
+    const db = await openDatabase();
+    const entry = await db.entries.get(id).catch(reportFailedRead);
+    return { id, entry: entry ?? null };
+  }, [id]);
+
+  // As in useGlossary, the last entry may still be here.
+  return id !== undefined && read?.id === id ? read.entry : undefined;
+}
+
+/** What a search is narrowed to, whatever its query. */
+export type SearchFilters = {
+  glossaryId?: string | undefined;
+  /** In any case, as entries can differ in how they write it. */
+  tag?: string | undefined;
 };
 
-/** Searches the entries of every glossary. Undefined while loading. */
-export function useSearch(query: string): Search | undefined {
+/** Whether an entry is one of those that these filters leave to search. */
+export function passesFilters(
+  entry: Entry,
+  { glossaryId, tag }: SearchFilters,
+) {
+  return (
+    (glossaryId === undefined || entry.glossaryId === glossaryId) &&
+    (tag === undefined || entry.tags.some((other) => isSameTag(other, tag)))
+  );
+}
+
+function isSameTag(a: string, b: string) {
+  return caseKey(a) === caseKey(b);
+}
+
+export type Search = {
+  /**
+   * The entries that match the query, best match first, with what matched in
+   * each. Every entry the filters leave without a query, and undefined without
+   * either.
+   */
+  results: ReadonlyMap<Entry, EntryMatches> | undefined;
+  /** What the results are narrowed to, a moment after the person asks for it. */
+  filters: SearchFilters;
+  /** Every entry the filters leave, in `compareEntries` order. */
+  entries: Entry[];
+  /** Every glossary, by id, in alphabetical order. */
+  glossaries: ReadonlyMap<string, Glossary>;
+  /** Every tag of any entry, alphabetical, once whatever its case. */
+  tags: string[];
+};
+
+/**
+ * Searches the entries that the filters leave. Undefined while loading, but a
+ * change of filters keeps the last search until the new one has been read.
+ */
+export function useSearch(
+  query: string,
+  { glossaryId, tag }: SearchFilters,
+): Search | undefined {
   // Read once, not for each query: no index can find text inside a field.
   const read = useLiveQuery(async () => {
     const db = await openDatabase();
     const glossaries = await readGlossaries(db);
-    const entries = await db.entries.toArray().catch(reportFailedRead);
-    entries.sort(compareEntries);
-    return { entries, glossaries: new Map(glossaries.map((g) => [g.id, g])) };
-  });
+    const filters = {
+      // A deleted glossary has no name for the picker to show and clear, so it
+      // filters nothing.
+      glossaryId: glossaries.find(({ id }) => id === glossaryId)?.id,
+      tag,
+    };
+    const storedTags = await readTags(db);
+    const entries = await readFilteredEntries(db, filters, storedTags);
+    return {
+      filters,
+      entries: entries.sort(compareEntries),
+      glossaries: new Map(glossaries.map((g) => [g.id, g])),
+      tags: withoutRepeats(storedTags),
+    };
+  }, [glossaryId, tag]);
 
-  return useMemo(
-    () => read && { ...read, results: searchEntries(read.entries, query) },
-    [read, query],
-  );
+  return useMemo(() => {
+    if (!read) return undefined;
+    const isSearching =
+      query.trim() !== "" ||
+      read.filters.glossaryId !== undefined ||
+      read.filters.tag !== undefined;
+    return {
+      ...read,
+      results: isSearching ? searchEntries(read.entries, query) : undefined,
+    };
+  }, [read, query]);
+}
+
+/** Every tag as entries have it, alphabetical. */
+async function readTags(db: DictioDatabase) {
+  const tags = await db.entries
+    .orderBy("tags")
+    .uniqueKeys()
+    .catch(reportFailedRead);
+  return tags.map(String).sort(alphabetical.compare);
+}
+
+/**
+ * The entries that pass the filters. An index finds them by tag or by glossary,
+ * but IndexedDB can't have one for both. A tag then usually leaves fewer.
+ */
+async function readFilteredEntries(
+  db: DictioDatabase,
+  filters: SearchFilters,
+  storedTags: string[],
+) {
+  const { glossaryId, tag } = filters;
+  if (tag !== undefined) {
+    const spellings = storedTags.filter((stored) => isSameTag(stored, tag));
+    const tagged = await db.entries
+      .where("tags")
+      .anyOf(spellings)
+      .toArray()
+      .catch(reportFailedRead);
+    return tagged.filter((entry) => passesFilters(entry, filters));
+  }
+  const entries =
+    glossaryId === undefined
+      ? db.entries.toCollection()
+      : db.entries.where({ glossaryId });
+  return entries.toArray().catch(reportFailedRead);
 }
 
 /**
