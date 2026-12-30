@@ -8,13 +8,15 @@ import { z } from "zod";
 import { LANGUAGES } from "@/lib/languages";
 import { leastUsedTint, type Tint } from "@/lib/tints";
 
+const glossaryNameSchema = z
+  .string()
+  .trim()
+  .min(1, "Enter a name.")
+  .max(80, "Use 80 characters or fewer.");
+
 const newGlossarySchema = z
   .object({
-    name: z
-      .string()
-      .trim()
-      .min(1, "Enter a name.")
-      .max(80, "Use 80 characters or fewer."),
+    name: glossaryNameSchema,
     firstLanguage: languageSchema("Choose a first language."),
     destinationLanguage: languageSchema("Choose a destination language."),
   })
@@ -42,7 +44,15 @@ type GlossaryRecord = NewGlossary & { id: string; tint: Tint };
 export type Glossary = GlossaryRecord & { entryCount: number };
 
 /** A message for each field that breaks a rule. */
-export type GlossaryFieldErrors = Partial<Record<keyof NewGlossary, string>>;
+export type GlossaryFieldErrors = {
+  [field in keyof NewGlossary]?: string | undefined;
+};
+
+/** Why a glossary wasn't saved. */
+export type GlossaryFailure =
+  | { ok: false; error: "invalid"; fields: GlossaryFieldErrors }
+  | { ok: false; error: "duplicate-name" }
+  | { ok: false; error: "storage-failed" };
 
 type StoredGlossary = GlossaryRecord & {
   /** The normalised name, whose unique index keeps glossary names unique. */
@@ -240,12 +250,7 @@ function reportFailedRead(error: Error): never {
 /** Saves a new glossary from form values, checking every glossary rule. */
 export async function createGlossary(
   values: unknown,
-): Promise<
-  | { ok: true; id: string }
-  | { ok: false; error: "invalid"; fields: GlossaryFieldErrors }
-  | { ok: false; error: "duplicate-name" }
-  | { ok: false; error: "storage-failed" }
-> {
+): Promise<{ ok: true; id: string } | GlossaryFailure> {
   const parsed = newGlossarySchema.safeParse(values);
   if (!parsed.success) {
     const { fieldErrors } = z.flattenError(parsed.error);
@@ -268,17 +273,57 @@ export async function createGlossary(
         id,
         ...parsed.data,
         tint: leastUsedTint(glossaries.map(({ tint }) => tint)),
-        nameKey: parsed.data.name.toLowerCase(),
+        nameKey: nameKey(parsed.data.name),
       });
     });
     return { ok: true, id };
   } catch (error) {
-    return {
-      ok: false,
-      error:
-        error instanceof Dexie.ConstraintError
-          ? "duplicate-name"
-          : "storage-failed",
-    };
+    return failedSave(error);
   }
+}
+
+/**
+ * Gives a glossary a new name, under the same rules as a new glossary's. One
+ * that another tab has deleted meanwhile stays deleted.
+ */
+export async function renameGlossary(
+  id: string,
+  name: unknown,
+): Promise<{ ok: true } | GlossaryFailure> {
+  const parsed = glossaryNameSchema.safeParse(name);
+  if (!parsed.success) {
+    const message = z.flattenError(parsed.error).formErrors[0];
+    return { ok: false, error: "invalid", fields: { name: message } };
+  }
+
+  try {
+    const db = await openDatabase();
+    await db.transaction("rw", db.glossaries, async () => {
+      const glossary = await db.glossaries.get(id);
+      if (!glossary) return;
+      await db.glossaries.put({
+        ...glossary,
+        name: parsed.data,
+        nameKey: nameKey(parsed.data),
+      });
+    });
+    return { ok: true };
+  } catch (error) {
+    return failedSave(error);
+  }
+}
+
+function nameKey(name: string) {
+  return name.toLowerCase();
+}
+
+/** The name's index is the only one a glossary can break. */
+function failedSave(error: unknown): GlossaryFailure {
+  return {
+    ok: false,
+    error:
+      error instanceof Dexie.ConstraintError
+        ? "duplicate-name"
+        : "storage-failed",
+  };
 }

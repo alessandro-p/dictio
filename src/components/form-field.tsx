@@ -31,3 +31,12 @@ export function FormField({
     </Field>
   );
 }
+
+/** Says that a save failed for a reason no field can fix. */
+export function SaveFailedError() {
+  return (
+    <FieldError>
+      Couldn&apos;t save. Your changes are still here. Try again.
+    </FieldError>
+  );
+}

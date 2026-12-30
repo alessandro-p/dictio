@@ -3,14 +3,15 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import { FormField } from "@/components/form-field";
+import { FormField, SaveFailedError } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
-import { FieldError, FieldGroup } from "@/components/ui/field";
+import { FieldGroup } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import {
   NativeSelect,
   NativeSelectOption,
 } from "@/components/ui/native-select";
+import { glossaryFieldErrors } from "@/lib/glossary-field-errors";
 import { LANGUAGES } from "@/lib/languages";
 import { isSheetOpen } from "@/lib/sheet-url";
 import { createGlossary, type GlossaryFieldErrors } from "@/lib/storage";
@@ -41,7 +42,7 @@ export function NewGlossaryForm() {
     }
 
     setIsSaving(false);
-    setErrors(fieldErrors(result));
+    setErrors(glossaryFieldErrors(result));
     setSaveFailed(result.error === "storage-failed");
   }
 
@@ -60,31 +61,11 @@ export function NewGlossaryForm() {
         >
           {(field) => <LanguagePicker name="destinationLanguage" {...field} />}
         </FormField>
-        {saveFailed && (
-          <FieldError>
-            Couldn&apos;t save. Your changes are still here. Try again.
-          </FieldError>
-        )}
+        {saveFailed && <SaveFailedError />}
         <Button type="submit">Create glossary</Button>
       </FieldGroup>
     </form>
   );
-}
-
-type Failure = Extract<
-  Awaited<ReturnType<typeof createGlossary>>,
-  { ok: false }
->;
-
-function fieldErrors(failure: Failure): GlossaryFieldErrors {
-  switch (failure.error) {
-    case "invalid":
-      return failure.fields;
-    case "duplicate-name":
-      return { name: "You already have a glossary with this name." };
-    case "storage-failed":
-      return {};
-  }
 }
 
 function LanguagePicker(props: React.ComponentProps<typeof NativeSelect>) {

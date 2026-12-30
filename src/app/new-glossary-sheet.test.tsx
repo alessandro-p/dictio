@@ -1,9 +1,9 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { Dexie } from "dexie";
 import { expect, test } from "vitest";
 
 import { expectNoAxeViolations } from "@/test/axe";
+import { keepDatabaseBusy } from "@/test/busy-database";
 import {
   addGlossary,
   fillNewGlossary,
@@ -162,21 +162,3 @@ test("a save that finishes after its sheet was closed leaves home and the next s
   expect(location.pathname + location.search).toBe("/?sheet=new-glossary");
   expect(screen.getByLabelText<HTMLInputElement>("Name").value).toBe("Verbs");
 });
-
-/** Another tab writing to the database, which makes other writes wait. */
-async function keepDatabaseBusy() {
-  const otherTab = new Dexie("dictio");
-  await otherTab.open();
-  let finish = () => {};
-  const finished = new Promise<void>((resolve) => (finish = resolve));
-  await new Promise<void>((resolve) => {
-    void otherTab
-      .transaction("rw", "glossaries", async () => {
-        await otherTab.table("glossaries").count();
-        resolve();
-        await Dexie.waitFor(finished);
-      })
-      .then(() => otherTab.close());
-  });
-  return finish;
-}
