@@ -59,6 +59,17 @@ test("everything to tap is at least 44px", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "casa" })).toBeVisible();
   expect(await smallTargets(page, "main")).toEqual([]);
 
+  await page.getByRole("link", { name: "Train A" }).click();
+  const reveal = page.getByRole("button", { name: "Show translations" });
+  await expect(reveal).toBeVisible();
+  expect(await smallTargets(page, "main")).toEqual([]);
+  await reveal.click();
+  expect(await smallTargets(page, "main")).toEqual([]);
+  await page.getByRole("button", { name: "I didn't" }).click();
+  await expect(page.getByRole("button", { name: "Edit casa" })).toBeVisible();
+  expect(await smallTargets(page, "main")).toEqual([]);
+  await page.getByRole("link", { name: "Done" }).click();
+
   const newEntry = await openNewEntry(page);
   await expect(newEntry).toBeVisible();
   for (const item of ["translation", "example sentence", "tag"]) {

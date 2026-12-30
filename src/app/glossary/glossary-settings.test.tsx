@@ -366,7 +366,7 @@ test("confirming deletes the glossary with its entries, and goes home", async ()
   // The other glossary keeps its entry.
   const cards = screen.getAllByRole("listitem");
   expect(cards.map((card) => card.textContent)).toEqual([
-    "VerbsItalian → English · 1 entry",
+    "VerbsItalian → English · 1 entryTrain",
   ]);
 
   // Entries left behind would turn up in a glossary with the same id.

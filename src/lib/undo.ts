@@ -1,6 +1,6 @@
 import "client-only";
 
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useSyncExternalStore } from "react";
 
 import type { LanguageCode } from "@/lib/languages";
 import type { Entry, RestoreFailure } from "@/lib/storage";
@@ -21,6 +21,7 @@ type UndoEnd = { entry: Entry; isRestored: boolean };
 let undo: Undo | undefined;
 /** Set until the screen has taken the focus that the bar had. */
 let undoEnd: UndoEnd | undefined;
+let isBarHidden = false;
 const listeners = new Set<() => void>();
 
 function update(next: {
@@ -28,6 +29,10 @@ function update(next: {
   undoEnd?: UndoEnd | undefined;
 }) {
   ({ undo, undoEnd } = next);
+  announce();
+}
+
+function announce() {
   listeners.forEach((listener) => listener());
 }
 
@@ -43,6 +48,27 @@ export function useUndo(): Undo | undefined {
     () => undo,
     () => undefined,
   );
+}
+
+/** Whether the screen has no room for the Undo bar at the moment. */
+export function useIsUndoBarHidden() {
+  return useSyncExternalStore(
+    subscribe,
+    () => isBarHidden,
+    () => false,
+  );
+}
+
+/** Keeps the Undo bar off the screen while the component calling it is on it. */
+export function useHiddenUndoBar() {
+  useLayoutEffect(() => {
+    const setHidden = (isHidden: boolean) => {
+      isBarHidden = isHidden;
+      announce();
+    };
+    setHidden(true);
+    return () => setHidden(false);
+  }, []);
 }
 
 /** Offers to bring back an entry just deleted, in place of the one before it. */

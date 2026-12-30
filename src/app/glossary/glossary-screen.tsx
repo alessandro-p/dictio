@@ -2,10 +2,8 @@
 
 import { ChevronLeftIcon, EllipsisIcon, SearchIcon } from "lucide-react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
 import { use, useRef, useTransition } from "react";
 import { browser } from "react-dom";
-import { z } from "zod";
 
 import { EditEntry } from "@/components/edit-entry";
 import { EntryCard } from "@/components/entry-card";
@@ -13,24 +11,25 @@ import { EntryForm } from "@/components/entry-form";
 import { EntryList } from "@/components/entry-list";
 import { FormSheet } from "@/components/form-sheet";
 import { GlossarySummary } from "@/components/glossary-summary";
+import { MissingGlossary } from "@/components/missing-glossary";
 import { PlusButton } from "@/components/plus-button";
+import { TrainButton } from "@/components/train-button";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { useGlossaryId } from "@/lib/glossary-url";
 import { startSearchIn } from "@/lib/search-start";
 import { openSheet } from "@/lib/sheet-url";
-import { compareEntries, useEntries, useGlossary } from "@/lib/storage";
-import { useFocusAfterUndo } from "@/lib/undo";
+import { useEntries, useGlossary } from "@/lib/storage";
+import { useCardFocusAfterUndo } from "@/lib/use-card-focus-after-undo";
 import { useEditButtons } from "@/lib/use-edit-buttons";
 
 import { GlossarySettings } from "./glossary-settings";
 import { GlossarySkeleton } from "./glossary-skeleton";
 
-const glossaryIdSchema = z.uuid();
-
 export function GlossaryScreen() {
   use(browser("Glossaries are stored in this browser's IndexedDB."));
 
-  const id = glossaryIdSchema.safeParse(useSearchParams().get("id"));
-  return id.success ? <StoredGlossary id={id.data} /> : <MissingGlossary />;
+  const id = useGlossaryId();
+  return id === undefined ? <MissingGlossary /> : <StoredGlossary id={id} />;
 }
 
 function StoredGlossary({ id }: { id: string }) {
@@ -42,17 +41,11 @@ function StoredGlossary({ id }: { id: string }) {
   const glossary = useGlossary(id);
   const entries = useEntries(id);
 
-  // To the restored entry's card, or the one that took the deleted one's place.
-  useFocusAfterUndo(({ entry, isRestored }) => {
-    if (!entries || entry.glossaryId !== id) return plusRef.current;
-    const isListed = entries.some((other) => other.id === entry.id);
-    // It is about to come, or to go, and a card that goes takes focus with it.
-    if (isRestored !== isListed) return null;
-    const next = isRestored
-      ? entry
-      : (entries.find((other) => compareEntries(other, entry) > 0) ??
-        entries.at(-1));
-    return (next && editButtons.find(next.id)) ?? plusRef.current;
+  useCardFocusAfterUndo({
+    entries,
+    canList: (entry) => entry.glossaryId === id,
+    findEditButton: editButtons.find,
+    findFallback: () => plusRef.current,
   });
 
   if (glossary === undefined || !entries) return <GlossarySkeleton />;
@@ -101,9 +94,12 @@ function StoredGlossary({ id }: { id: string }) {
           <EllipsisIcon className="size-5" />
         </Button>
       </header>
-      <p className="mt-1 text-sm text-muted-foreground">
-        <GlossarySummary glossary={glossary} />
-      </p>
+      <div className="mt-1 flex items-center justify-between gap-3">
+        <p className="text-sm text-muted-foreground">
+          <GlossarySummary glossary={glossary} />
+        </p>
+        <TrainButton glossary={glossary} />
+      </div>
       <EditEntry
         entries={entries}
         findGlossary={({ glossaryId }) =>
@@ -151,24 +147,6 @@ function StoredGlossary({ id }: { id: string }) {
       <FormSheet name="new-entry" title="New entry" opener={plusRef}>
         <EntryForm sheet="new-entry" glossary={glossary} />
       </FormSheet>
-    </div>
-  );
-}
-
-function MissingGlossary() {
-  const homeRef = useRef<HTMLAnchorElement>(null);
-  useFocusAfterUndo(() => homeRef.current);
-
-  return (
-    <div className="flex flex-col items-center gap-4 px-6 py-16 text-center">
-      <h1 className="text-2xl">This glossary isn&apos;t here</h1>
-      <p className="text-muted-foreground">
-        Glossaries live only in the browser that created them. This one may have
-        been deleted, or made in another browser.
-      </p>
-      <Link ref={homeRef} href="/" className={buttonVariants()}>
-        Go to your glossaries
-      </Link>
     </div>
   );
 }

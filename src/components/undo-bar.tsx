@@ -7,7 +7,13 @@ import { useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { inLanguage } from "@/lib/languages";
 import { restoreEntry } from "@/lib/storage";
-import { endUndo, setUndoFailure, useUndo, type Undo } from "@/lib/undo";
+import {
+  endUndo,
+  setUndoFailure,
+  useIsUndoBarHidden,
+  useUndo,
+  type Undo,
+} from "@/lib/undo";
 
 const FAILURES = {
   "duplicate-term": "This term is already in the glossary.",
@@ -23,9 +29,12 @@ const FAILURES = {
  */
 export function UndoBar() {
   const undo = useUndo();
+  const isHidden = useIsUndoBarHidden();
 
   return (
     <section
+      // Hidden rather than gone, as a new bar would take focus on coming back.
+      hidden={isHidden}
       // Without a name it is no landmark, as there is nothing in it.
       aria-label={undo && "Deleted entry"}
       className={cn(

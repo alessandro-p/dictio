@@ -12,6 +12,7 @@ export async function openRoute(url: string) {
   const { default: Home } = await import("@/app/page");
   const { default: GlossaryPage } = await import("@/app/glossary/page");
   const { default: SearchPage } = await import("@/app/search/page");
+  const { default: TrainPage } = await import("@/app/train/page");
   const { UndoBar } = await import("@/components/undo-bar");
 
   function Page() {
@@ -20,6 +21,8 @@ export async function openRoute(url: string) {
         return <GlossaryPage />;
       case "/search":
         return <SearchPage />;
+      case "/train":
+        return <TrainPage />;
       default:
         return <Home />;
     }
