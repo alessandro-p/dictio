@@ -1,15 +1,11 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useId, useState } from "react";
+import { useState } from "react";
 
+import { FormField } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
-import {
-  Field,
-  FieldError,
-  FieldGroup,
-  FieldLabel,
-} from "@/components/ui/field";
+import { FieldError, FieldGroup } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import {
   NativeSelect,
@@ -89,35 +85,6 @@ function fieldErrors(failure: Failure): GlossaryFieldErrors {
     case "storage-failed":
       return {};
   }
-}
-
-function FormField({
-  label,
-  error,
-  children,
-}: {
-  label: string;
-  error: string | undefined;
-  children: (field: {
-    id: string;
-    "aria-invalid": boolean;
-    "aria-describedby": string | undefined;
-  }) => React.ReactNode;
-}) {
-  const id = useId();
-  const errorId = `${id}-error`;
-
-  return (
-    <Field data-invalid={error !== undefined}>
-      <FieldLabel htmlFor={id}>{label}</FieldLabel>
-      {children({
-        id,
-        "aria-invalid": error !== undefined,
-        "aria-describedby": error && errorId,
-      })}
-      <FieldError id={errorId}>{error}</FieldError>
-    </Field>
-  );
 }
 
 function LanguagePicker(props: React.ComponentProps<typeof NativeSelect>) {

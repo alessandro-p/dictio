@@ -1,16 +1,19 @@
 "use client";
 
-import { ChevronLeftIcon } from "lucide-react";
+import { ChevronLeftIcon, EllipsisIcon } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { use } from "react";
+import { use, useRef } from "react";
 import { browser } from "react-dom";
 import { z } from "zod";
 
+import { FormSheet } from "@/components/form-sheet";
 import { GlossarySummary } from "@/components/glossary-summary";
-import { buttonVariants } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { openSheet } from "@/lib/sheet-url";
 import { useGlossary } from "@/lib/storage";
 
+import { GlossarySettings } from "./glossary-settings";
 import { GlossarySkeleton } from "./glossary-skeleton";
 
 const glossaryIdSchema = z.uuid();
@@ -23,6 +26,7 @@ export function GlossaryScreen() {
 }
 
 function StoredGlossary({ id }: { id: string }) {
+  const settingsRef = useRef<HTMLButtonElement>(null);
   const glossary = useGlossary(id);
   if (glossary === undefined) return <GlossarySkeleton />;
   if (glossary === null) return <MissingGlossary />;
@@ -44,6 +48,16 @@ function StoredGlossary({ id }: { id: string }) {
         <h1 className="min-w-0 py-1.5 text-2xl wrap-anywhere">
           {glossary.name}
         </h1>
+        <Button
+          ref={settingsRef}
+          variant="ghost"
+          size="icon"
+          aria-label="Glossary settings"
+          className="-mr-2 ml-auto"
+          onClick={() => openSheet("glossary-settings")}
+        >
+          <EllipsisIcon className="size-5" />
+        </Button>
       </header>
       <p className="mt-1 text-sm text-muted-foreground">
         <GlossarySummary glossary={glossary} />
@@ -51,6 +65,13 @@ function StoredGlossary({ id }: { id: string }) {
       {glossary.entryCount === 0 && (
         <p className="py-16 text-center text-lg">No entries yet</p>
       )}
+      <FormSheet
+        name="glossary-settings"
+        title="Glossary settings"
+        opener={settingsRef}
+      >
+        <GlossarySettings glossary={glossary} />
+      </FormSheet>
     </>
   );
 }
