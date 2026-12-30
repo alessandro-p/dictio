@@ -72,6 +72,24 @@ test("a link with the parameter opens the sheet, and closing it stays on home", 
   expect(location.pathname + location.search).toBe("/");
 });
 
+test("opening and closing a sheet keeps the URL's other parameters", async () => {
+  const user = userEvent.setup();
+  const url = "/?id=8c5b1b8e-6d0f-4a51-9d5e-0d9f1c0f7a11";
+  await openRoute(`${url}&sheet=new-glossary`);
+
+  // Opened by the link, the sheet closes by rewriting its history entry.
+  await user.click(await screen.findByRole("button", { name: "Close" }));
+  await expectClosedSheet();
+  expect(location.pathname + location.search).toBe(url);
+
+  // Opened by +, it gets an entry of its own, which closing leaves.
+  await openNewGlossary(user);
+  expect(location.pathname + location.search).toBe(`${url}&sheet=new-glossary`);
+  await user.click(screen.getByRole("button", { name: "Close" }));
+  await expectClosedSheet();
+  expect(location.pathname + location.search).toBe(url);
+});
+
 test("a link to a sheet dictio doesn't have shows home", async () => {
   await openRoute("/?sheet=no-such-sheet");
 
