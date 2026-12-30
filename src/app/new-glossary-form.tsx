@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -15,10 +16,11 @@ import {
   NativeSelectOption,
 } from "@/components/ui/native-select";
 import { LANGUAGES } from "@/lib/languages";
+import { isSheetOpen } from "@/lib/sheet-url";
 import { createGlossary, type GlossaryFieldErrors } from "@/lib/storage";
 
 export function NewGlossaryForm() {
-  const headingId = useId();
+  const router = useRouter();
   const [errors, setErrors] = useState<GlossaryFieldErrors>({});
   const [saveFailed, setSaveFailed] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -28,21 +30,28 @@ export function NewGlossaryForm() {
     // A double tap would otherwise find its own first save as a duplicate.
     if (isSaving) return;
     const form = event.currentTarget;
+    const values = Object.fromEntries(new FormData(form));
     setIsSaving(true);
-    const result = await createGlossary(Object.fromEntries(new FormData(form)));
-    setIsSaving(false);
+    const result = await createGlossary(values);
+    if (result.ok) {
+      // Takes the sheet's history entry, so Back from the glossary goes home.
+      // Only while this form's sheet is open: closed meanwhile, the entry is
+      // home's own, or another sheet's. The form leaves the page a moment after
+      // the URL changes, so both are asked.
+      if (form.isConnected && isSheetOpen("new-glossary")) {
+        router.replace(`/glossary?id=${result.id}`);
+      }
+      return;
+    }
 
-    setErrors(result.ok ? {} : fieldErrors(result));
-    setSaveFailed(!result.ok && result.error === "storage-failed");
-    if (result.ok) form.reset();
+    setIsSaving(false);
+    setErrors(fieldErrors(result));
+    setSaveFailed(result.error === "storage-failed");
   }
 
   return (
-    <form aria-labelledby={headingId} onSubmit={handleSubmit} noValidate>
+    <form onSubmit={handleSubmit} noValidate>
       <FieldGroup>
-        <h2 id={headingId} className="text-lg">
-          New glossary
-        </h2>
         <FormField label="Name" error={errors.name}>
           {(field) => <Input name="name" autoComplete="off" {...field} />}
         </FormField>

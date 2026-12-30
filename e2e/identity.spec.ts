@@ -10,8 +10,8 @@ test("headings are in Nunito 800, served by dictio itself", async ({
   });
   await page.goto("/");
 
-  for (const name of ["dictio", "New glossary", "Your glossaries"]) {
-    const heading = page.getByRole("heading", { name });
+  for (const name of ["dictio", "Welcome to dictio"]) {
+    const heading = page.getByRole("heading", { name, exact: true });
     await expect(heading).toHaveCSS("font-weight", "800");
     await expect(heading).toHaveCSS("font-family", /^"?Nunito\b/);
   }
