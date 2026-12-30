@@ -5,7 +5,10 @@ import { createGlossary, openNewGlossary } from "./new-glossary";
 test.use(devices["Pixel 7"]);
 
 /** Every button, field and link in part of the page that is under 44×44px. */
-async function smallTargets(page: Page, within: "main" | "dialog") {
+async function smallTargets(
+  page: Page,
+  within: "main" | "dialog" | "alertdialog",
+) {
   const targets = page
     .getByRole(within)
     .locator("button, input, select, textarea, a")
@@ -41,6 +44,17 @@ test("everything to tap is at least 44px", async ({ page }) => {
     page.getByRole("heading", { level: 1, name: "A" }),
   ).toBeVisible();
   expect(await smallTargets(page, "main")).toEqual([]);
+
+  await page.getByRole("button", { name: "Glossary settings" }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  expect(await smallTargets(page, "dialog")).toEqual([]);
+  await page.getByRole("button", { name: "Delete glossary" }).click();
+  await expect(page.getByRole("alertdialog")).toBeVisible();
+  // Its opening animation scales it up from a little smaller.
+  await expect.poll(() => smallTargets(page, "alertdialog")).toEqual([]);
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await page.getByRole("button", { name: "Close" }).click();
+  await expect(page.getByRole("dialog")).toBeHidden();
 
   await page.getByRole("link", { name: "Back to your glossaries" }).click();
   await expect(

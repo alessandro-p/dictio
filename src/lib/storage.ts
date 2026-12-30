@@ -313,6 +313,22 @@ export async function renameGlossary(
   }
 }
 
+/** Deletes a glossary and all its entries, or nothing if any of it fails. */
+export async function deleteGlossary(
+  id: string,
+): Promise<{ ok: true } | { ok: false; error: "storage-failed" }> {
+  try {
+    const db = await openDatabase();
+    await db.transaction("rw", db.glossaries, db.entries, async () => {
+      await db.entries.where({ glossaryId: id }).delete();
+      await db.glossaries.delete(id);
+    });
+    return { ok: true };
+  } catch {
+    return { ok: false, error: "storage-failed" };
+  }
+}
+
 function nameKey(name: string) {
   return name.toLowerCase();
 }

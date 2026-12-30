@@ -3,7 +3,7 @@
 import { ChevronLeftIcon, EllipsisIcon } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { use, useRef } from "react";
+import { use, useRef, useTransition } from "react";
 import { browser } from "react-dom";
 import { z } from "zod";
 
@@ -27,9 +27,14 @@ export function GlossaryScreen() {
 
 function StoredGlossary({ id }: { id: string }) {
   const settingsRef = useRef<HTMLButtonElement>(null);
+  // Held here because the settings go as soon as the glossary does.
+  const [isDeleting, startDeleting] = useTransition();
   const glossary = useGlossary(id);
   if (glossary === undefined) return <GlossarySkeleton />;
-  if (glossary === null) return <MissingGlossary />;
+  if (glossary === null) {
+    // Just deleted here, it needs no explaining on the way home.
+    return isDeleting ? <GlossarySkeleton /> : <MissingGlossary />;
+  }
 
   return (
     <>
@@ -70,7 +75,11 @@ function StoredGlossary({ id }: { id: string }) {
         title="Glossary settings"
         opener={settingsRef}
       >
-        <GlossarySettings glossary={glossary} />
+        <GlossarySettings
+          glossary={glossary}
+          isDeleting={isDeleting}
+          startDeleting={startDeleting}
+        />
       </FormSheet>
     </>
   );

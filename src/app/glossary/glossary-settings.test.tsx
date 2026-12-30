@@ -1,10 +1,11 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { expect, test, vi } from "vitest";
 
 import { expectNoAxeViolations } from "@/test/axe";
 import { keepDatabaseBusy } from "@/test/busy-database";
 import { openRoute } from "@/test/routes";
+import { seedDatabase } from "@/test/seed-database";
 
 async function createGlossary(name: string) {
   const storage = await import("@/lib/storage");
@@ -226,4 +227,250 @@ test("a rename that finishes after its sheet was closed leaves the next one open
   expect(
     screen.getByRole("dialog", { name: "Glossary settings" }),
   ).toBeTruthy();
+});
+
+const ROME = "8c5b1b8e-6d0f-4a51-9d5e-0d9f1c0f7a11";
+const VERBS = "3f0d8a52-0a6b-4f0e-8a3c-5b8d7e6f9c21";
+
+/** "Trip to Rome" with this many entries, and "Verbs" with one. */
+async function seedGlossaries(romeEntries: number) {
+  await seedDatabase(10, (database) => {
+    const glossaries = database.createObjectStore("glossaries", {
+      keyPath: "id",
+    });
+    glossaries.createIndex("nameKey", "nameKey", { unique: true });
+    const entries = database.createObjectStore("entries", { keyPath: "id" });
+    entries.createIndex("glossaryId", "glossaryId");
+
+    const languages = { firstLanguage: "it", destinationLanguage: "en" };
+    glossaries.add({
+      ...languages,
+      id: ROME,
+      name: "Trip to Rome",
+      nameKey: "trip to rome",
+      tint: "coral",
+    });
+    glossaries.add({
+      ...languages,
+      id: VERBS,
+      name: "Verbs",
+      nameKey: "verbs",
+      tint: "green",
+    });
+    for (let entry = 0; entry < romeEntries; entry++) {
+      entries.add({ id: `rome-${entry}`, glossaryId: ROME });
+    }
+    entries.add({ id: "verbs-0", glossaryId: VERBS });
+  });
+}
+
+/** Asks to delete the glossary whose settings are open. */
+async function askToDelete(user: UserEvent) {
+  await user.click(screen.getByRole("button", { name: "Delete glossary" }));
+  return screen.findByRole("alertdialog", { name: "Delete “Trip to Rome”?" });
+}
+
+function confirmDelete(user: UserEvent) {
+  return user.click(screen.getByRole("button", { name: "Delete" }));
+}
+
+test.each([
+  {
+    count: 0,
+    message: "It has no entries. You can't undo this.",
+  },
+  {
+    count: 1,
+    message: "Its 1 entry will be deleted with it. You can't undo this.",
+  },
+  {
+    count: 2,
+    message: "Its 2 entries will be deleted with it. You can't undo this.",
+  },
+])(
+  "deleting a glossary asks first, saying how many entries go with it: $count",
+  async ({ count, message }) => {
+    const user = userEvent.setup();
+    await seedGlossaries(count);
+    await openRoute(`/glossary?id=${ROME}`);
+    await openSettings(user);
+
+    const confirmation = await askToDelete(user);
+
+    expect(within(confirmation).getByText(message)).toBeTruthy();
+    // A stray Enter must not delete anything.
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        within(confirmation).getByRole("button", { name: "Cancel" }),
+      ),
+    );
+    await expectNoAxeViolations();
+  },
+);
+
+test.each([
+  {
+    way: "Cancel",
+    cancel: () =>
+      userEvent.click(screen.getByRole("button", { name: "Cancel" })),
+  },
+  { way: "Escape", cancel: () => userEvent.keyboard("{Escape}") },
+])(
+  "$way in the confirmation goes back to the settings, deleting nothing",
+  async ({ cancel }) => {
+    const user = userEvent.setup();
+    await seedGlossaries(2);
+    await openRoute(`/glossary?id=${ROME}`);
+    await openSettings(user);
+    await askToDelete(user);
+
+    await cancel();
+
+    await screen.findByRole("dialog", { name: "Glossary settings" });
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole("button", { name: "Delete glossary" }),
+      ),
+    );
+    await user.keyboard("{Escape}");
+    await expectClosedSheet();
+    expect(screen.getByRole("heading", { name: "Trip to Rome" })).toBeTruthy();
+    expect(screen.getByText("2 entries")).toBeTruthy();
+  },
+);
+
+test("Back closes the confirmation with the settings, deleting nothing", async () => {
+  const user = userEvent.setup();
+  await seedGlossaries(2);
+  await openRoute(`/glossary?id=${ROME}`);
+  await openSettings(user);
+  await askToDelete(user);
+
+  history.back();
+
+  await expectClosedSheet();
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+  expect(screen.getByText("2 entries")).toBeTruthy();
+});
+
+test("confirming deletes the glossary with its entries, and goes home", async () => {
+  const user = userEvent.setup();
+  await seedGlossaries(2);
+  await openRoute(`/glossary?id=${ROME}`);
+  await openSettings(user);
+  await askToDelete(user);
+
+  await confirmDelete(user);
+
+  await screen.findByRole("heading", { name: "Your glossaries" });
+  expect(location.pathname + location.search).toBe("/");
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+  // The other glossary keeps its entry.
+  const cards = screen.getAllByRole("listitem");
+  expect(cards.map((card) => card.textContent)).toEqual([
+    "VerbsItalian → English · 1 entry",
+  ]);
+
+  // Entries left behind would turn up in a glossary with the same id.
+  vi.spyOn(crypto, "randomUUID").mockReturnValue(ROME);
+  await createGlossary("Trip to Milan");
+  expect(await screen.findByText("0 entries")).toBeTruthy();
+});
+
+test("a delete that fails halfway keeps the glossary and every entry, and can be tried again", async () => {
+  const user = userEvent.setup();
+  await seedGlossaries(2);
+  await openRoute(`/glossary?id=${ROME}`);
+  await openSettings(user);
+  const failing = failOnSecondStore();
+  await askToDelete(user);
+
+  await confirmDelete(user);
+
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "Couldn't delete. Nothing has changed. Try again.",
+  );
+  await expectNoAxeViolations();
+  expect(
+    screen.getByText(
+      "Its 2 entries will be deleted with it. You can't undo this.",
+    ),
+  ).toBeTruthy();
+
+  failing.mockRestore();
+  await confirmDelete(user);
+  await screen.findByRole("heading", { name: "Your glossaries" });
+  expect(screen.queryByRole("link", { name: "Trip to Rome" })).toBeNull();
+});
+
+/** Has storage fail once a delete has emptied one store and starts on another. */
+function failOnSecondStore() {
+  const realDelete = IDBObjectStore.prototype.delete;
+  const stores = new Set<string>();
+  return vi
+    .spyOn(IDBObjectStore.prototype, "delete")
+    .mockImplementation(function (this: IDBObjectStore, key) {
+      stores.add(this.name);
+      if (stores.size > 1) {
+        throw new DOMException("The write failed", "UnknownError");
+      }
+      return realDelete.call(this, key);
+    });
+}
+
+test("once confirmed, a delete under way can't be cancelled", async () => {
+  const user = userEvent.setup();
+  await seedGlossaries(2);
+  await openRoute(`/glossary?id=${ROME}`);
+  await openSettings(user);
+  await askToDelete(user);
+  const finishOtherWrite = await keepDatabaseBusy();
+
+  await confirmDelete(user);
+  expect(
+    screen.getByRole<HTMLButtonElement>("button", { name: "Cancel" }).disabled,
+  ).toBe(true);
+  await user.keyboard("{Escape}");
+  expect(screen.getByRole("alertdialog")).toBeTruthy();
+
+  finishOtherWrite();
+  await screen.findByRole("heading", { name: "Your glossaries" });
+});
+
+test("a delete that finishes after its sheet was closed still goes home", async () => {
+  const user = userEvent.setup();
+  await seedGlossaries(2);
+  await openRoute(`/glossary?id=${ROME}`);
+  await openSettings(user);
+  await askToDelete(user);
+  const finishOtherWrite = await keepDatabaseBusy();
+  await confirmDelete(user);
+
+  history.back();
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  finishOtherWrite();
+
+  await screen.findByRole("heading", { name: "Your glossaries" });
+  expect(location.pathname + location.search).toBe("/");
+});
+
+test("a delete that finishes once the person is in another glossary leaves them there", async () => {
+  const user = userEvent.setup();
+  await seedGlossaries(2);
+  await openRoute(`/glossary?id=${ROME}`);
+  await openSettings(user);
+  await askToDelete(user);
+  const finishOtherWrite = await keepDatabaseBusy();
+  await confirmDelete(user);
+
+  act(() => history.pushState(null, "", `/glossary?id=${VERBS}`));
+  finishOtherWrite();
+  await screen.findByRole("heading", { name: "Verbs" });
+  // The name is free again, so the glossary is gone.
+  await createGlossary("Trip to Rome");
+
+  expect(screen.getByRole("heading", { name: "Verbs" })).toBeTruthy();
+  expect(location.pathname + location.search).toBe(`/glossary?id=${VERBS}`);
 });

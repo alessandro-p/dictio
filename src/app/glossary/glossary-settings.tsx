@@ -12,12 +12,24 @@ import {
   FieldTitle,
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { Separator } from "@/components/ui/separator";
 import { glossaryFieldErrors } from "@/lib/glossary-field-errors";
 import { closeSheet, isSheetOpen } from "@/lib/sheet-url";
 import { renameGlossary, type Glossary } from "@/lib/storage";
 
-export function GlossarySettings({ glossary }: { glossary: Glossary }) {
-  return <RenameForm glossary={glossary} />;
+import { DeleteGlossary, type Deletion } from "./delete-glossary";
+
+export function GlossarySettings({
+  glossary,
+  ...deletion
+}: { glossary: Glossary } & Deletion) {
+  return (
+    <div className="flex flex-col gap-5">
+      <RenameForm glossary={glossary} />
+      <Separator />
+      <DeleteGlossary glossary={glossary} {...deletion} />
+    </div>
+  );
 }
 
 function RenameForm({ glossary }: { glossary: Glossary }) {
