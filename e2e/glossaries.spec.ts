@@ -104,25 +104,108 @@ test("the sheet a glossary was created in is gone on the way back to home", asyn
   ).toBeVisible();
   await expect(page.getByRole("dialog")).toBeHidden();
 
-  // Records every dialog that is painted from here on, however briefly.
-  await page.evaluate(() => {
-    const painted: number[] = [];
-    Object.assign(window, { painted });
-    const look = () => {
-      const dialog = document.querySelector("[role=dialog]");
-      if (dialog?.checkVisibility()) painted.push(performance.now());
-      requestAnimationFrame(look);
-    };
-    look();
-  });
+  const paintedDialogs = await recordPaints(page, "[role=dialog]");
   await page.goBack();
   await expect(card(page, "Trip to Rome")).toBeVisible();
   await page.waitForTimeout(300);
 
-  expect(
-    await page.evaluate(() => (window as unknown as { painted: [] }).painted),
-  ).toEqual([]);
+  expect(await paintedDialogs()).toEqual([]);
   await expect(page).toHaveURL("/");
+});
+
+/** Records the text of every such element painted from here on, however briefly. */
+async function recordPaints(page: Page, selector: string) {
+  await page.evaluate((watched) => {
+    const painted = new Set<string>();
+    Object.assign(window, { painted });
+    const look = () => {
+      for (const element of document.querySelectorAll(watched)) {
+        if (element.checkVisibility()) painted.add(element.textContent);
+      }
+      requestAnimationFrame(look);
+    };
+    look();
+  }, selector);
+  return () =>
+    page.evaluate(() => [
+      ...(window as unknown as { painted: Set<string> }).painted,
+    ]);
+}
+
+async function openSettings(page: Page) {
+  await page.getByRole("button", { name: "Glossary settings" }).click();
+  return page.getByRole("dialog", { name: "Glossary settings" });
+}
+
+test("a glossary renamed in its settings has its new name on home", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await createGlossary(page, "Trip to Rome");
+  const settings = await openSettings(page);
+
+  await settings.getByLabel("Name").fill("Trip to Milan");
+  await settings.getByRole("button", { name: "Save" }).click();
+
+  await expect(settings).toBeHidden();
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Trip to Milan" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Glossary settings" }),
+  ).toBeFocused();
+  await page.goBack();
+  await expect(card(page, "Trip to Milan")).toBeVisible();
+});
+
+test("asking to delete a glossary dims its settings", async ({ page }) => {
+  await page.goto("/");
+  await createGlossary(page, "Trip to Rome");
+  await openSettings(page);
+
+  await page.getByRole("button", { name: "Delete glossary" }).click();
+
+  // Nothing a person reads or a role tells of a backdrop.
+  const backdrop = page.locator("[data-slot=alert-dialog-overlay]");
+  await expect(backdrop).toBeVisible();
+  expect(await backdrop.boundingBox()).toMatchObject({
+    x: 0,
+    y: 0,
+    ...page.viewportSize(),
+  });
+});
+
+test("on a slow connection, deleting a glossary never says it isn't here on the way home", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await createGlossary(page, "Trip to Rome");
+  await expect(page).toHaveURL(/\/glossary\?id=/);
+  // Home isn't in memory after a reload, and Next.js has to fetch it.
+  await page.route(/[?&]_rsc=/, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    await route.continue();
+  });
+  await page.reload();
+  await openSettings(page);
+  await page.getByRole("button", { name: "Delete glossary" }).click();
+  const paintedHeadings = await recordPaints(page, "h1");
+
+  await page
+    .getByRole("alertdialog")
+    .getByRole("button", { name: "Delete" })
+    .click();
+
+  await expect(
+    page.getByRole("heading", { name: "Welcome to dictio" }),
+  ).toBeVisible();
+  await expect(page).toHaveURL("/");
+  expect(await paintedHeadings()).not.toContain("This glossary isn't here");
+
+  await page.goBack();
+  await expect(
+    page.getByRole("heading", { name: "This glossary isn't here" }),
+  ).toBeVisible();
 });
 
 test("a tab is blocked when another one upgrades the database", async ({

@@ -199,6 +199,29 @@ describe.each(["light", "dark"] as const)("in the %s theme", (theme) => {
     },
   );
 
+  test("the buttons of a dialog's see-through footer stand out", () => {
+    const footer = paint(colour(theme, "muted/50"), colour(theme, "popover"));
+    expectContrast(
+      TEXT,
+      (["default", "outline", "destructive"] as const).flatMap((variant) => {
+        const className = buttonVariants({ variant });
+        return ([undefined, "hover"] as const).map((state) => {
+          const text =
+            colourClass(className, "text", theme, state) ?? "foreground";
+          const fill =
+            colourClass(className, "bg", theme, state) ?? "transparent";
+          return {
+            name: `${text} on ${fill} on a dialog's footer`,
+            ratio: contrast(
+              colour(theme, text),
+              paint(colour(theme, fill), footer),
+            ),
+          };
+        });
+      }),
+    );
+  });
+
   test.each([
     "default",
     "outline",

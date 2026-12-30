@@ -4,7 +4,7 @@ import { useSearchParams } from "next/navigation";
 import { z } from "zod";
 
 /** The forms that open over a screen, as the `sheet` parameter names them. */
-const sheetNameSchema = z.enum(["new-glossary"]);
+const sheetNameSchema = z.enum(["new-glossary", "glossary-settings"]);
 
 export type SheetName = z.infer<typeof sheetNameSchema>;
 
