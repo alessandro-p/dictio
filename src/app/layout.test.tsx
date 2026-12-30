@@ -113,11 +113,31 @@ test("the root layout shows a banner that can't be dismissed", async () => {
   );
   expect(
     screen.getByRole("link", { name: "About your data" }).getAttribute("href"),
-  ).toBe("/settings");
+  ).toBe("/settings#about-your-data");
   expect(within(banner).queryByRole("button")).toBeNull();
   expect(
     await screen.findByRole("button", { name: "New glossary" }),
   ).toBeTruthy();
+  await expectNoAxeViolations();
+});
+
+test("the banner's link leads to a section of Settings", async () => {
+  history.replaceState(null, "", "/settings");
+  const { default: RootLayout } = await import("./layout");
+  const { default: SettingsPage } = await import("./settings/page");
+  render(
+    <RootLayout params={Promise.resolve({})}>
+      <SettingsPage />
+    </RootLayout>,
+    { container: document },
+  );
+
+  const link = within(screen.getByRole("alert")).getByRole("link", {
+    name: "About your data",
+  });
+
+  const { id } = screen.getByRole("region", { name: "About your data" });
+  expect(link.getAttribute("href")).toBe(`/settings#${id}`);
   await expectNoAxeViolations();
 });
 

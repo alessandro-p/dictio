@@ -1,9 +1,10 @@
 "use client";
 
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 
+import { SettingsSectionLink } from "@/components/settings-section-link";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { ABOUT_YOUR_DATA_ID } from "@/lib/settings-url";
 
 /** On every screen but training, which has nothing to distract from it. */
 export function PlaygroundBanner() {
@@ -14,9 +15,12 @@ export function PlaygroundBanner() {
       <AlertDescription>
         Experimental playground: your data stays in this browser and can be
         lost.{" "}
-        <Link href="/settings" className="font-medium text-foreground">
+        <SettingsSectionLink
+          sectionId={ABOUT_YOUR_DATA_ID}
+          className="font-medium text-foreground"
+        >
           About your data
-        </Link>
+        </SettingsSectionLink>
       </AlertDescription>
     </Alert>
   );

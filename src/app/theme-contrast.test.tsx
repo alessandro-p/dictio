@@ -6,6 +6,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Textarea } from "@/components/ui/textarea";
 import { TINTS } from "@/lib/tints";
 import { contrast, mix, paint, parseColour, type Colour } from "@/test/colour";
@@ -71,6 +72,7 @@ type State =
   | "hover"
   | "focus-visible"
   | "aria-invalid"
+  | "data-checked"
   | typeof INVALID_FOCUS
   | typeof CHOICE_FOCUS;
 
@@ -311,6 +313,29 @@ describe.each(["light", "dark"] as const)("in the %s theme", (theme) => {
           ),
         }));
       }),
+    );
+  });
+
+  test("a radio button's border, focus ring and checked fill stand out", () => {
+    render(
+      <RadioGroup>
+        <RadioGroupItem value="choice" aria-label="Choice" />
+      </RadioGroup>,
+    );
+    const { className } = screen.getByRole("radio");
+
+    expectContrast(
+      CONTROL,
+      pairs(
+        theme,
+        [
+          colourClass(className, "border", theme),
+          colourClass(className, "border", theme, "focus-visible"),
+          colourClass(className, "ring", theme, "focus-visible"),
+          colourClass(className, "bg", theme, "data-checked"),
+        ].map((name) => name ?? "transparent"),
+        PAGE,
+      ),
     );
   });
 
