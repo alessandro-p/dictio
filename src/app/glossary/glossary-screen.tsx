@@ -1,10 +1,11 @@
 "use client";
 
-import { ChevronLeftIcon, EllipsisIcon, SearchIcon } from "lucide-react";
+import { EllipsisIcon, SearchIcon } from "lucide-react";
 import Link from "next/link";
 import { use, useRef, useTransition } from "react";
 import { browser } from "react-dom";
 
+import { BackLink } from "@/components/back-link";
 import { EditEntry } from "@/components/edit-entry";
 import { EntryCard } from "@/components/entry-card";
 import { EntryForm } from "@/components/entry-form";
@@ -13,6 +14,7 @@ import { FormSheet } from "@/components/form-sheet";
 import { GlossarySummary } from "@/components/glossary-summary";
 import { MissingGlossary } from "@/components/missing-glossary";
 import { PlusButton } from "@/components/plus-button";
+import { SettingsLink } from "@/components/settings-link";
 import { TrainButton } from "@/components/train-button";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { useGlossaryId } from "@/lib/glossary-url";
@@ -57,17 +59,7 @@ function StoredGlossary({ id }: { id: string }) {
   return (
     <div className="pb-20">
       <header className="flex items-start gap-1">
-        <Link
-          href="/"
-          aria-label="Back to your glossaries"
-          className={buttonVariants({
-            variant: "ghost",
-            size: "icon",
-            className: "-ml-2",
-          })}
-        >
-          <ChevronLeftIcon className="size-5" />
-        </Link>
+        <BackLink />
         <h1 className="min-w-0 py-1.5 text-2xl wrap-anywhere">
           {glossary.name}
         </h1>
@@ -83,6 +75,7 @@ function StoredGlossary({ id }: { id: string }) {
         >
           <SearchIcon className="size-5" />
         </Link>
+        <SettingsLink />
         <Button
           ref={settingsRef}
           variant="ghost"

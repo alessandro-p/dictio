@@ -3,6 +3,7 @@ import { SearchIcon } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { SettingsLink } from "@/components/settings-link";
 import { buttonVariants } from "@/components/ui/button";
 import { Wordmark } from "@/components/wordmark";
 
@@ -12,9 +13,12 @@ import { HomeSkeleton } from "./home-skeleton";
 export default function Home() {
   return (
     <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-6 p-4">
-      <h1 className="text-4xl tracking-tight">
-        <Wordmark />
-      </h1>
+      <header className="flex items-center justify-between">
+        <h1 className="text-4xl tracking-tight">
+          <Wordmark />
+        </h1>
+        <SettingsLink className="-mr-2" />
+      </header>
       {/* Looks like the field it leads to. */}
       <Link
         href="/search"

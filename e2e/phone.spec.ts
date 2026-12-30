@@ -118,6 +118,15 @@ test("everything to tap is at least 44px", async ({ page }) => {
   await expect(filter).toHaveValue("A");
   // The filtered results take the place of the ones before.
   await expect.poll(() => smallTargets(page, "main")).toEqual([]);
+
+  await page.getByRole("link", { name: "Back to your glossaries" }).click();
+  await page.getByRole("link", { name: "Settings", exact: true }).click();
+  const choices = page.getByRole("radiogroup").locator("label");
+  await expect(choices).toHaveCount(3);
+  for (const choice of await choices.all()) {
+    expect((await choice.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  }
+  expect(await smallTargets(page, "main")).toEqual([]);
 });
 
 /** Where something is on the screen. */

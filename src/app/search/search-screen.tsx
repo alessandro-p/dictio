@@ -1,16 +1,14 @@
 "use client";
 
-import { ChevronLeftIcon } from "lucide-react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { use, useEffect, useRef, useState } from "react";
 import { browser } from "react-dom";
 
+import { BackLink } from "@/components/back-link";
 import { EditEntry } from "@/components/edit-entry";
 import { EntryCard } from "@/components/entry-card";
 import { EntryList } from "@/components/entry-list";
 import { entryCountText } from "@/components/glossary-summary";
-import { buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { searchEntries } from "@/lib/search";
@@ -90,17 +88,7 @@ function OpenSearch() {
     <div className="pb-20">
       <h1 className="sr-only">{label}</h1>
       <search className="flex items-center gap-1">
-        <Link
-          href="/"
-          aria-label="Back to your glossaries"
-          className={buttonVariants({
-            variant: "ghost",
-            size: "icon",
-            className: "-ml-2",
-          })}
-        >
-          <ChevronLeftIcon className="size-5" />
-        </Link>
+        <BackLink />
         <Input
           ref={fieldRef}
           type="search"

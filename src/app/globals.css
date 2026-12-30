@@ -54,6 +54,8 @@
 }
 
 :root {
+  /* What the browser draws itself, such as scrollbars and a select's list. */
+  color-scheme: light;
   --background: oklch(0.985 0.006 300);
   --foreground: oklch(0.23 0.035 290);
   --card: oklch(1 0 0);
@@ -95,6 +97,7 @@
 }
 
 .dark {
+  color-scheme: dark;
   --background: oklch(0.18 0.035 290);
   --foreground: oklch(0.97 0.01 300);
   --card: oklch(0.23 0.045 290);

@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import { Nunito } from "next/font/google";
 import { DatabaseNotice } from "@/components/database-notice";
 import { PlaygroundBanner } from "@/components/playground-banner";
+import { ThemeSync } from "@/components/theme-sync";
 import { UndoBar } from "@/components/undo-bar";
+import { THEME_SCRIPT } from "@/lib/theme";
 import "./globals.css";
 
 const nunito = Nunito({
@@ -17,12 +19,21 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${nunito.variable} h-full antialiased`}>
+    <html
+      lang="en"
+      className={`${nunito.variable} h-full antialiased`}
+      // The script adds the theme's class before React hydrates.
+      suppressHydrationWarning
+    >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
       <body className="flex min-h-full flex-col">
         <PlaygroundBanner />
         {children}
         <UndoBar />
         <DatabaseNotice />
+        <ThemeSync />
       </body>
     </html>
   );
