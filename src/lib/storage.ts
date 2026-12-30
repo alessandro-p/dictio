@@ -5,6 +5,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { useMemo, useSyncExternalStore } from "react";
 import { z } from "zod";
 
+import type { CalendarDate } from "@/lib/calendar-date";
 import { LANGUAGES } from "@/lib/languages";
 import { searchEntries, type EntryMatches } from "@/lib/search";
 import { leastUsedTint, type Tint } from "@/lib/tints";
@@ -147,10 +148,15 @@ type StoredEntry = Entry & {
   termKey: string;
 };
 
-/** Something dictio remembers that isn't a person's content. */
+/**
+ * Something dictio remembers that isn't a person's content:
+ * - `lastGlossaryId`: the glossary that the last new entry went to.
+ * - `lastExport`: the `CalendarDate` of the last export.
+ * - `exportReminderSnoozedUntil`: the `CalendarDate` from which the export
+ *   reminder can show again, once dismissed.
+ */
 type Setting = {
-  /** The glossary that the last new entry went to. */
-  key: "lastGlossaryId";
+  key: "lastGlossaryId" | "lastExport" | "exportReminderSnoozedUntil";
   value: string;
 };
 
@@ -311,7 +317,11 @@ async function readGlossaries(db: DictioDatabase): Promise<Glossary[]> {
       ...glossary,
       entryCount: entryCounts.get(glossary.id) ?? 0,
     }))
-    .sort((a, b) => alphabetical.compare(a.name, b.name));
+    .sort(compareGlossaries);
+}
+
+function compareGlossaries(a: GlossaryRecord, b: GlossaryRecord) {
+  return alphabetical.compare(a.name, b.name);
 }
 
 /** One glossary. Undefined while loading, null if this browser hasn't got it. */
@@ -489,13 +499,33 @@ async function readFilteredEntries(
  * Undefined while loading, null if there hasn't been an entry.
  */
 export function useLastGlossaryId(): string | null | undefined {
+  return useSetting("lastGlossaryId");
+}
+
+/**
+ * The day of the last export. Undefined while loading, null if there hasn't
+ * been one.
+ */
+export function useLastExport(): CalendarDate | null | undefined {
+  return useSetting("lastExport");
+}
+
+/**
+ * The day from which the export reminder can show again. Undefined while
+ * loading, null if it hasn't been dismissed.
+ */
+export function useExportReminderSnoozedUntil():
+  CalendarDate | null | undefined {
+  return useSetting("exportReminderSnoozedUntil");
+}
+
+/** A setting's value. Undefined while loading, null if it isn't set. */
+function useSetting(key: Setting["key"]) {
   return useLiveQuery(async () => {
     const db = await openDatabase();
-    const setting = await db.settings
-      .get("lastGlossaryId")
-      .catch(reportFailedRead);
+    const setting = await db.settings.get(key).catch(reportFailedRead);
     return setting?.value ?? null;
-  });
+  }, [key]);
 }
 
 /**
@@ -735,6 +765,87 @@ export async function restoreEntry(
       },
     );
     return failure ? { ok: false, error: failure } : { ok: true };
+  } catch {
+    return { ok: false, error: "storage-failed" };
+  }
+}
+
+/** The version of the data, as stored and as exported. */
+const DATA_VERSION = 1;
+
+/**
+ * An exported file. Its records are those that are stored, without what only
+ * this database needs: their ids and index keys.
+ */
+type ExportFile = {
+  version: typeof DATA_VERSION;
+  glossaries: (Omit<GlossaryRecord, "id"> & {
+    entries: Omit<Entry, "id" | "glossaryId">[];
+  })[];
+};
+
+/**
+ * Every glossary with its entries, as the text of a file. The same data always
+ * gives the same text.
+ */
+export async function buildExport(): Promise<
+  { ok: true; text: string } | { ok: false; error: "storage-failed" }
+> {
+  try {
+    const db = await openDatabase();
+    // One transaction, so that no write comes between its reads.
+    const file = await db.transaction(
+      "r",
+      db.glossaries,
+      db.entries,
+      async (): Promise<ExportFile> => {
+        const glossaries = await db.glossaries.toArray();
+        const exported: ExportFile["glossaries"] = [];
+        for (const glossary of glossaries.sort(compareGlossaries)) {
+          const entries = await db.entries
+            .where({ glossaryId: glossary.id })
+            .toArray();
+          exported.push({
+            name: glossary.name,
+            firstLanguage: glossary.firstLanguage,
+            destinationLanguage: glossary.destinationLanguage,
+            tint: glossary.tint,
+            entries: entries.sort(compareEntries).map((entry) => ({
+              term: entry.term,
+              translations: entry.translations,
+              exampleSentences: entry.exampleSentences,
+              note: entry.note,
+              tags: entry.tags,
+            })),
+          });
+        }
+        return { version: DATA_VERSION, glossaries: exported };
+      },
+    );
+    return { ok: true, text: JSON.stringify(file, null, 2) };
+  } catch {
+    return { ok: false, error: "storage-failed" };
+  }
+}
+
+/** Records the day of an export, once its file has been downloaded. */
+export function recordExport(date: CalendarDate) {
+  return saveSetting("lastExport", date);
+}
+
+/** Keeps the export reminder away until this day. */
+export function snoozeExportReminder(until: CalendarDate) {
+  return saveSetting("exportReminderSnoozedUntil", until);
+}
+
+async function saveSetting(
+  key: Setting["key"],
+  value: string,
+): Promise<{ ok: true } | { ok: false; error: "storage-failed" }> {
+  try {
+    const db = await openDatabase();
+    await db.settings.put({ key, value });
+    return { ok: true };
   } catch {
     return { ok: false, error: "storage-failed" };
   }

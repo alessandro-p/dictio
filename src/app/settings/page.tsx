@@ -7,6 +7,8 @@ import { AboutYourData } from "./about-your-data";
 import { Appearance } from "./appearance";
 import { AppearanceSkeleton } from "./appearance-skeleton";
 import { SettingsHeader } from "./settings-header";
+import { YourData } from "./your-data";
+import { YourDataSkeleton } from "./your-data-skeleton";
 
 const APPEARANCE_ID = "appearance";
 
@@ -21,10 +23,13 @@ export default function SettingsPage() {
         </Suspense>
       </SettingsSection>
       <SettingsSection id={YOUR_DATA_ID} title="Your data">
-        <p className="text-muted-foreground">
-          Exporting your glossaries to a file, and importing them again, will be
-          here.
+        <p className="mb-4 text-muted-foreground">
+          Export downloads one file with all your glossaries and entries.
+          Importing it again will be here.
         </p>
+        <Suspense fallback={<YourDataSkeleton />}>
+          <YourData />
+        </Suspense>
       </SettingsSection>
       <SettingsSection id={ABOUT_YOUR_DATA_ID} title="About your data">
         <AboutYourData />
