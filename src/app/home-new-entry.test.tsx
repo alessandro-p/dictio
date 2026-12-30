@@ -282,11 +282,19 @@ test("tapping Save again while it saves adds one entry", async () => {
   await choose(user, "New entry");
   await user.selectOptions(glossaryPicker(), "Verbs");
   await fillEntry(user, mela);
+  // Held back, so that what a second save would say has time to show.
+  const back = vi.spyOn(history, "back").mockImplementation(() => {});
 
   const saveButton = screen.getByRole("button", { name: "Save" });
   fireEvent.click(saveButton);
   fireEvent.click(saveButton);
+  await waitFor(() => expect(back).toHaveBeenCalled());
+  await new Promise((resolve) => setTimeout(resolve, 100));
 
+  // A second save would find the term taken, by the first one.
+  expect(screen.queryByRole("alert")).toBeNull();
+  back.mockRestore();
+  history.back();
   await expectClosedSheet();
   expect(screen.getByText("1 entry")).toBeTruthy();
 });

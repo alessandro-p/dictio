@@ -386,10 +386,19 @@ test("tapping Create glossary again while it saves creates one glossary", async 
     destination: "English",
   });
 
+  // Leaving for the glossary takes Next.js a moment, which this makes longer,
+  // so that what a second save would say has time to show.
+  const leave = vi.spyOn(history, "replaceState").mockImplementation(() => {});
+
   const create = screen.getByRole("button", { name: "Create glossary" });
   fireEvent.click(create);
   fireEvent.click(create);
+  await waitFor(() => expect(leave).toHaveBeenCalled());
+  await new Promise((resolve) => setTimeout(resolve, 100));
 
-  await waitFor(() => expect(glossaryNames()).toEqual(["Trip to Rome"]));
+  // A second save would find the name taken, by the first one.
   expect(screen.queryByRole("alert")).toBeNull();
+  leave.mockRestore();
+  await user.keyboard("{Escape}");
+  await waitFor(() => expect(glossaryNames()).toEqual(["Trip to Rome"]));
 });

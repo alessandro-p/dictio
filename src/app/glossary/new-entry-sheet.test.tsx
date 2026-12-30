@@ -268,15 +268,21 @@ test("tapping Save again while it saves adds one entry", async () => {
   await openNewEntry(user);
   await fillEntry(user, { term: "casa", translations: ["house"] });
   const finishOtherWrite = await keepDatabaseBusy();
+  // Held back, so that what a second save would say has time to show.
+  const back = vi.spyOn(history, "back").mockImplementation(() => {});
 
   const saveButton = screen.getByRole("button", { name: "Save" });
   fireEvent.click(saveButton);
   fireEvent.click(saveButton);
   finishOtherWrite();
-
-  await expectClosedSheet();
-  // A second save would finish after the first one closed the sheet.
+  await waitFor(() => expect(back).toHaveBeenCalled());
   await new Promise((resolve) => setTimeout(resolve, 100));
+
+  // A second save would find the term taken, by the first one.
+  expect(screen.queryByRole("alert")).toBeNull();
+  back.mockRestore();
+  history.back();
+  await expectClosedSheet();
   expect(terms()).toEqual(["casa"]);
 });
 
@@ -293,6 +299,7 @@ test("tapping Save again while the sheet closes adds one entry", async () => {
   await waitFor(() => expect(back).toHaveBeenCalled());
   await save(user);
   await new Promise((resolve) => setTimeout(resolve, 100));
+  expect(screen.queryByRole("alert")).toBeNull();
   back.mockRestore();
   history.back();
 
