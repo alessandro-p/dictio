@@ -107,6 +107,33 @@ test("Train starts a new session, while Back returns to the last one", async ({
   await expect(score("You knew 0 of 0")).toBeVisible();
 });
 
+test("Back to the end screen keeps the result, and leaves focus alone", async ({
+  page,
+}) => {
+  await openGlossary(page, ["casa"]);
+  await train(page).click();
+  await button(page, "Show translations").click();
+  await button(page, "I didn't").click();
+  const retry = button(page, "Train missed entries");
+  await expect(retry).toBeFocused();
+  await page.getByRole("link", { name: "Close training" }).click();
+  await expect(train(page)).toBeVisible();
+
+  await page.goBack();
+
+  await expect(
+    page.getByRole("heading", { name: "You knew 0 of 1" }),
+  ).toBeVisible();
+  // Effects, which would move it, have run by the second frame.
+  await page.evaluate(
+    () =>
+      new Promise((done) =>
+        requestAnimationFrame(() => requestAnimationFrame(done)),
+      ),
+  );
+  await expect(retry).not.toBeFocused();
+});
+
 test("closing or going forward to a missed entry's form keeps the session", async ({
   page,
 }) => {

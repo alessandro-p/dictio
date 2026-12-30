@@ -192,6 +192,11 @@ test("an entry deleted in another tab is skipped, on the card or still to come",
 
   // The next card comes with its translations still to reveal.
   await waitFor(async () => expect(await shownTerm()).not.toBe(shown));
+  await waitFor(() =>
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: REVEAL }),
+    ),
+  );
   const rest = await answerAll(user);
   expect([first, shown, toCome, ...rest].toSorted()).toEqual(TEN);
   expect((await score()).textContent).toBe("You knew 8 of 8");
