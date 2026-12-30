@@ -267,6 +267,22 @@ test("focus moving through the cards is never behind the Undo bar", async ({
   }
 });
 
+test("dismissing the Undo bar keeps the scroll position", async ({ page }) => {
+  await openLargeGlossary(page, 40);
+  await page.getByRole("button", { name: "Delete term 002" }).click();
+  await expect(page.getByRole("button", { name: "Undo" })).toBeFocused();
+  await term(page, 35).scrollIntoViewIfNeeded();
+  const position = await scrollTop(page);
+  expect(position).toBeGreaterThan(1000);
+
+  await page.getByRole("button", { name: "Dismiss" }).click();
+
+  await expect(
+    page.getByRole("button", { name: "Edit term 003" }),
+  ).toBeFocused();
+  expect(await scrollTop(page)).toBe(position);
+});
+
 test("a double click on Delete deletes one entry", async ({ page }) => {
   await openLargeGlossary(page, 3);
 

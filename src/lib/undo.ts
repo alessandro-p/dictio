@@ -83,7 +83,11 @@ export function useFocusAfterUndo(find: (end: UndoEnd) => HTMLElement | null) {
     const target = end && find(end);
     if (!target) return;
     // The person may have gone on to something else meanwhile.
-    if (document.activeElement === document.body) target.focus();
+    if (document.activeElement === document.body) {
+      // Undo is a request to see the entry. Closing the bar isn't one, and the
+      // person may have scrolled far from where the entry was.
+      target.focus({ preventScroll: !end.isRestored });
+    }
     update({ undo });
   });
 }
