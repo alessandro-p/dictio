@@ -12,12 +12,20 @@ export function SettingsSectionLink({
   React.ComponentProps<typeof Link>,
   "href" | "onNavigate"
 >) {
+  const url = settingsUrl(sectionId);
+
   return (
     <Link
-      href={settingsUrl(sectionId)}
-      // Next.js doesn't scroll for a link to the URL the person is already at,
-      // as when they follow it, scroll away and follow it again.
-      onNavigate={() => document.getElementById(sectionId)?.scrollIntoView()}
+      href={url}
+      onNavigate={() => {
+        // For any other URL, Next.js scrolls once it has added the history
+        // entry, which keeps where the person was for Back. It doesn't for the
+        // URL they are already at, as when they follow the link, scroll away
+        // and follow it again.
+        if (location.pathname + location.hash === url) {
+          document.getElementById(sectionId)?.scrollIntoView();
+        }
+      }}
       {...props}
     />
   );

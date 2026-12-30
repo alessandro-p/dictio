@@ -79,8 +79,31 @@ test("Match device follows the device while dictio is open", async ({
   await expect(html(page)).toHaveCSS("color-scheme", "dark");
 });
 
+/** The banner's way to About your data, followed with the keyboard. */
+async function followBannerLink(page: Page) {
+  const link = page
+    .getByRole("alert")
+    .getByRole("link", { name: "About your data" });
+  await link.focus();
+  await page.keyboard.press("Enter");
+}
+
 test.describe("on a phone", () => {
   test.use({ viewport });
+
+  test("Back from a section returns to the top of Settings", async ({
+    page,
+  }) => {
+    await page.goto("/settings");
+    await expect(page.getByRole("radiogroup")).toBeVisible();
+    await followBannerLink(page);
+    await expectAtTop(page.getByRole("heading", { name: "About your data" }));
+
+    await page.goBack();
+
+    await expect(page).toHaveURL("/settings");
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+  });
 
   test("the banner's link lands on About your data", async ({ page }) => {
     const about = page.getByRole("heading", { name: "About your data" });
