@@ -29,6 +29,7 @@ export function TrainingCard({
   const nextRef = useRef<HTMLButtonElement>(null);
   useHiddenUndoBar();
   useNoSheet();
+  useStartAtTop();
 
   useEffect(() => {
     // Always in view already, while the page may be scrolled down a long card.
@@ -108,6 +109,20 @@ export function TrainingCard({
       </div>
     </div>
   );
+}
+
+/**
+ * Scrolls to the top for a new card, as the page stays where the last one was
+ * answered.
+ */
+function useStartAtTop() {
+  const hasStarted = useRef(false);
+  useEffect(() => {
+    // Effects run again on coming back, when the person's place should stay.
+    if (hasStarted.current) return;
+    hasStarted.current = true;
+    document.documentElement.scrollTop = 0;
+  }, []);
 }
 
 /**

@@ -172,6 +172,24 @@ test("the answers stay in reach below a card taller than the screen", async ({
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
 });
 
+test("each new card starts at its top", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 400 });
+  // Both too tall for the screen, as either can come second.
+  await openGlossary(page, ["a".repeat(200), "b".repeat(200)]);
+  await train(page).click();
+  await button(page, "Show translations").click();
+  // Only now is the glossary, with its cards, sure to be out of the way.
+  const term = page.getByRole("heading", { level: 2 });
+  const first = await term.innerText();
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+
+  await button(page, "I knew it").click();
+
+  await expect(term).not.toHaveText(first);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+});
+
 for (const { reducedMotion, count } of [
   { reducedMotion: "no-preference", count: 1 },
   { reducedMotion: "reduce", count: 0 },
