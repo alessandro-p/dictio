@@ -7,14 +7,17 @@ import { use, useRef, useTransition } from "react";
 import { browser } from "react-dom";
 import { z } from "zod";
 
+import { EntryCard } from "@/components/entry-card";
 import { FormSheet } from "@/components/form-sheet";
 import { GlossarySummary } from "@/components/glossary-summary";
+import { PlusButton } from "@/components/plus-button";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { openSheet } from "@/lib/sheet-url";
-import { useGlossary } from "@/lib/storage";
+import { useEntries, useGlossary } from "@/lib/storage";
 
 import { GlossarySettings } from "./glossary-settings";
 import { GlossarySkeleton } from "./glossary-skeleton";
+import { NewEntryForm } from "./new-entry-form";
 
 const glossaryIdSchema = z.uuid();
 
@@ -27,17 +30,19 @@ export function GlossaryScreen() {
 
 function StoredGlossary({ id }: { id: string }) {
   const settingsRef = useRef<HTMLButtonElement>(null);
+  const plusRef = useRef<HTMLButtonElement>(null);
   // Held here because the settings go as soon as the glossary does.
   const [isDeleting, startDeleting] = useTransition();
   const glossary = useGlossary(id);
-  if (glossary === undefined) return <GlossarySkeleton />;
+  const entries = useEntries(id);
+  if (glossary === undefined || !entries) return <GlossarySkeleton />;
   if (glossary === null) {
     // Just deleted here, it needs no explaining on the way home.
     return isDeleting ? <GlossarySkeleton /> : <MissingGlossary />;
   }
 
   return (
-    <>
+    <div className="pb-20">
       <header className="flex items-start gap-1">
         <Link
           href="/"
@@ -68,8 +73,20 @@ function StoredGlossary({ id }: { id: string }) {
         <GlossarySummary glossary={glossary} />
       </p>
       {glossary.entryCount === 0 && (
-        <p className="py-16 text-center text-lg">No entries yet</p>
+        <div className="flex flex-col gap-3 px-6 py-16 text-center">
+          <p className="text-lg">No entries yet</p>
+          <p className="text-muted-foreground">
+            Tap + below to add a term with its translation.
+          </p>
+        </div>
       )}
+      <ul className="mt-6 flex flex-col gap-4">
+        {entries.map((entry) => (
+          <li key={entry.id}>
+            <EntryCard entry={entry} glossary={glossary} />
+          </li>
+        ))}
+      </ul>
       <FormSheet
         name="glossary-settings"
         title="Glossary settings"
@@ -81,7 +98,15 @@ function StoredGlossary({ id }: { id: string }) {
           startDeleting={startDeleting}
         />
       </FormSheet>
-    </>
+      <PlusButton
+        ref={plusRef}
+        label="New entry"
+        onClick={() => openSheet("new-entry")}
+      />
+      <FormSheet name="new-entry" title="New entry" opener={plusRef}>
+        <NewEntryForm glossary={glossary} />
+      </FormSheet>
+    </div>
   );
 }
 

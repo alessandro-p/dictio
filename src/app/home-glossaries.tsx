@@ -1,11 +1,10 @@
 "use client";
 
-import { PlusIcon } from "lucide-react";
 import { use, useId, useRef } from "react";
 import { browser } from "react-dom";
 
 import { FormSheet } from "@/components/form-sheet";
-import { Button } from "@/components/ui/button";
+import { PlusButton } from "@/components/plus-button";
 import { openSheet } from "@/lib/sheet-url";
 import { useGlossaries, type Glossary } from "@/lib/storage";
 
@@ -21,22 +20,17 @@ export function HomeGlossaries() {
   if (!glossaries) return <HomeSkeleton />;
 
   return (
-    // Room at the end to scroll the last card clear of the + button.
     <div className="pb-20">
       {glossaries.length === 0 ? (
         <Welcome />
       ) : (
         <GlossaryList glossaries={glossaries} />
       )}
-      <Button
+      <PlusButton
         ref={plusRef}
-        size="icon"
-        aria-label="New glossary"
-        className="fixed inset-x-0 bottom-4 z-10 mx-auto size-14 rounded-full shadow-lg"
+        label="New glossary"
         onClick={() => openSheet("new-glossary")}
-      >
-        <PlusIcon className="size-6" />
-      </Button>
+      />
       <FormSheet name="new-glossary" title="New glossary" opener={plusRef}>
         <NewGlossaryForm />
       </FormSheet>

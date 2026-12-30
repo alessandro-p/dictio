@@ -258,9 +258,19 @@ async function seedGlossaries(romeEntries: number) {
       tint: "green",
     });
     for (let entry = 0; entry < romeEntries; entry++) {
-      entries.add({ id: `rome-${entry}`, glossaryId: ROME });
+      entries.add({
+        id: `rome-${entry}`,
+        glossaryId: ROME,
+        term: `term ${entry}`,
+        translations: ["translation"],
+      });
     }
-    entries.add({ id: "verbs-0", glossaryId: VERBS });
+    entries.add({
+      id: "verbs-0",
+      glossaryId: VERBS,
+      term: "andare",
+      translations: ["to go"],
+    });
   });
 }
 

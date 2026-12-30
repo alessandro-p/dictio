@@ -33,10 +33,10 @@ export function FormField({
 }
 
 /** Says that a save failed for a reason no field can fix. */
-export function SaveFailedError() {
+export function SaveFailedError({ advice = "Try again." }) {
   return (
     <FieldError>
-      Couldn&apos;t save. Your changes are still here. Try again.
+      {`Couldn't save. Your changes are still here. ${advice}`}
     </FieldError>
   );
 }

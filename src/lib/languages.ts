@@ -80,3 +80,9 @@ export type LanguageCode = (typeof LANGUAGES)[number]["code"];
 export function languageName(code: LanguageCode): string {
   return LANGUAGES.find((language) => language.code === code)?.name ?? code;
 }
+
+/** Marks an element's text as being in a language, to spread on the element. */
+export function inLanguage(code: LanguageCode) {
+  const language = LANGUAGES.find((language) => language.code === code);
+  return { lang: code, dir: language?.direction ?? "auto" };
+}
