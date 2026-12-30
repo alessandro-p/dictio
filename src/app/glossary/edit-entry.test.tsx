@@ -340,6 +340,45 @@ test("a link to edit an entry that isn't here says so, and opens no form", async
   expect(screen.queryByText("This entry isn't here")).toBeNull();
 });
 
+test.each([
+  {
+    sheet: "New entry",
+    open: async (user: UserEvent) => {
+      await user.click(screen.getByRole("button", { name: "New entry" }));
+      await fillEntry(user, { term: "mela", translations: ["apple"] });
+    },
+    opener: "New entry",
+  },
+  {
+    sheet: "another entry's form",
+    open: async (user: UserEvent) => {
+      await openEdit(user, "casa");
+      await fillEntry(user, { note: "Changed" });
+    },
+    opener: "Edit casa",
+  },
+])(
+  "the notice doesn't come back once $sheet is saved",
+  async ({ open, opener }) => {
+    const user = userEvent.setup();
+    const id = await createGlossary();
+    await addEntry(id, casa);
+    await openRoute(
+      `/glossary?id=${id}&sheet=edit&entry=8c5b1b8e-6d0f-4a51-9d5e-0d9f1c0f7a11`,
+    );
+    await screen.findByText("This entry isn't here");
+
+    await open(user);
+    await save(user);
+
+    await expectClosedSheet(() =>
+      screen.findByRole("button", { name: opener }),
+    );
+    expect(url()).toBe(`/glossary?id=${id}`);
+    expect(screen.queryByText("This entry isn't here")).toBeNull();
+  },
+);
+
 test("an entry deleted while it is being edited closes its form, saying so", async () => {
   const user = userEvent.setup();
   const id = await createGlossary();
@@ -358,6 +397,18 @@ test("an entry deleted while it is being edited closes its form, saying so", asy
 
   expect(await screen.findByText("This entry isn't here")).toBeTruthy();
   expect(screen.queryByRole("dialog")).toBeNull();
+
+  // The next sheet takes over the gone form's history entry.
+  const entries = history.length;
+  await user.click(screen.getByRole("button", { name: "New entry" }));
+  await screen.findByRole("dialog", { name: "New entry" });
+  expect(history.length).toBe(entries);
+  await user.keyboard("{Escape}");
+  await expectClosedSheet(() =>
+    screen.findByRole("button", { name: "New entry" }),
+  );
+  expect(url()).toBe(`/glossary?id=${id}`);
+  expect(screen.queryByText("This entry isn't here")).toBeNull();
 });
 
 test("an edit that finishes after its form was closed leaves the next one open", async () => {

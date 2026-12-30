@@ -32,20 +32,20 @@ export function isSheetOpen(name: SheetName) {
   return new URLSearchParams(window.location.search).get("sheet") === name;
 }
 
-/** Opens a sheet over the current screen, as a new history entry. */
+/** Opens a sheet over the current screen. */
 export function openSheet(name: Exclude<SheetName, "edit">) {
   // A double tap must not leave a second entry for Back to go through.
   if (isSheetOpen(name)) return;
   const params = paramsWithoutSheet();
   params.set("sheet", name);
-  window.history.pushState({ openedSheet: true }, "", `?${params}`);
+  showSheet(`?${params}`);
 }
 
 /** Opens an entry's edit form over the current screen, as `openSheet` does. */
 export function openEditSheet(entryId: string) {
   const open = new URLSearchParams(window.location.search).get("entry");
   if (isSheetOpen("edit") && open === entryId) return;
-  window.history.pushState({ openedSheet: true }, "", editSearch(entryId));
+  showSheet(editSearch(entryId));
 }
 
 /**
@@ -53,8 +53,25 @@ export function openEditSheet(entryId: string) {
  * all, so closing it leads to where closing the first one would have.
  */
 export function switchToEditSheet(entryId: string) {
+  replaceSheet(editSearch(entryId));
+}
+
+/**
+ * Shows a sheet as a new history entry. An open one covers the screen, so if the
+ * URL already asks for a sheet, there is none to see, as for an entry that's
+ * gone. Its history entry is taken over, or closing this one would lead back.
+ */
+function showSheet(search: string) {
+  if (new URLSearchParams(window.location.search).has("sheet")) {
+    replaceSheet(search);
+  } else {
+    window.history.pushState({ openedSheet: true }, "", search);
+  }
+}
+
+function replaceSheet(search: string) {
   const { openedSheet } = window.history.state ?? {};
-  window.history.replaceState({ openedSheet }, "", editSearch(entryId));
+  window.history.replaceState({ openedSheet }, "", search);
 }
 
 function editSearch(entryId: string) {
