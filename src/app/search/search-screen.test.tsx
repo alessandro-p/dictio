@@ -21,10 +21,15 @@ const PROMPT =
 
 const url = () => location.pathname + location.search;
 
-const searchField = () =>
+/** The search's own field, which says whether it is in one glossary. */
+const searchField = (scope: "every" | "this" = "every") =>
   screen.findByRole<HTMLInputElement>("searchbox", {
-    name: "Search every glossary",
+    name: `Search ${scope} glossary`,
   });
+
+/** The field of a filter, which holds what the person chose. */
+const picker = (name: "Glossary" | "Tag") =>
+  screen.findByRole<HTMLInputElement>("combobox", { name });
 
 /** What the screen says about the results, which screen readers announce. */
 const message = () =>
@@ -40,34 +45,31 @@ async function expectResults(expected: string[]) {
   await waitFor(() => expect(terms()).toEqual(expected));
 }
 
-test.each([
-  { from: "home", start: () => "/" },
-  { from: "a glossary", start: (id: string) => `/glossary?id=${id}` },
-])(
-  "search opens from $from with its field focused, a prompt and no +",
-  async ({ start }) => {
-    const user = userEvent.setup();
-    await openRoute(start(await saveGlossary([{ term: "casa" }])));
+test("search opens from home with its field focused, a prompt and no +", async () => {
+  const user = userEvent.setup();
+  await saveGlossary([{ term: "casa" }]);
+  await openRoute("/");
 
-    await user.click(
-      await screen.findByRole("link", { name: "Search every glossary" }),
-    );
+  await user.click(
+    await screen.findByRole("link", { name: "Search every glossary" }),
+  );
 
-    const field = await searchField();
-    expect(url()).toBe("/search");
-    expect(document.activeElement).toBe(field);
-    expect(field.value).toBe("");
-    expect(message()).toBe(PROMPT);
-    expect(screen.queryByRole("listitem")).toBeNull();
-    expect(screen.queryByRole("button")).toBeNull();
-    await expectNoAxeViolations();
+  const field = await searchField();
+  expect(url()).toBe("/search");
+  expect(document.activeElement).toBe(field);
+  expect(field.value).toBe("");
+  expect(message()).toBe(PROMPT);
+  expect(screen.queryByRole("listitem")).toBeNull();
+  expect((await picker("Glossary")).value).toBe("");
+  expect((await picker("Tag")).value).toBe("");
+  expect(screen.queryByRole("button")).toBeNull();
+  await expectNoAxeViolations();
 
-    await user.click(
-      screen.getByRole("link", { name: "Back to your glossaries" }),
-    );
-    await screen.findByRole("heading", { name: "Your glossaries" });
-  },
-);
+  await user.click(
+    screen.getByRole("link", { name: "Back to your glossaries" }),
+  );
+  await screen.findByRole("heading", { name: "Your glossaries" });
+});
 
 const caffe = {
   term: "caffè",
@@ -186,6 +188,164 @@ test("with more words, the best field that any of them matched counts", async ()
   await expectResults(["monk", "abito", "monaco"]);
 });
 
+/** Opens search from inside a glossary. */
+async function searchFrom(user: UserEvent, glossaryId: string) {
+  await openRoute(`/glossary?id=${glossaryId}`);
+  await user.click(
+    await screen.findByRole("link", { name: "Search this glossary" }),
+  );
+}
+
+test("search opened from a glossary is filtered to it until the filter is cleared", async () => {
+  const user = userEvent.setup();
+  const id = await saveGlossary([caffe, { term: "casa" }], "Trip to Rome");
+  await saveGlossary([the], "Drinks");
+
+  await searchFrom(user, id);
+
+  // Without a query, everything in the glossary.
+  await expectResults(["caffè", "casa"]);
+  expect(message()).toBe("2 entries found");
+  expect((await picker("Glossary")).value).toBe("Trip to Rome");
+  expect(document.activeElement).toBe(await searchField("this"));
+  expect(url()).toBe("/search");
+  await expectNoAxeViolations();
+
+  await user.keyboard("bar");
+  await expectResults(["caffè"]);
+
+  await user.click(await button("Clear glossary filter"));
+  await expectResults(["caffè", "tè"]);
+  expect((await picker("Glossary")).value).toBe("");
+  await user.clear(await searchField());
+  expect(message()).toBe(PROMPT);
+  expect(url()).toBe("/search");
+});
+
+test("search opened from home after a glossary's isn't filtered", async () => {
+  const user = userEvent.setup();
+  await searchFrom(user, await saveGlossary([caffe]));
+  await expectResults(["caffè"]);
+
+  await user.click(
+    screen.getByRole("link", { name: "Back to your glossaries" }),
+  );
+  await user.click(
+    await screen.findByRole("link", { name: "Search every glossary" }),
+  );
+
+  expect((await picker("Glossary")).value).toBe("");
+  expect(message()).toBe(PROMPT);
+});
+
+/** What the open picker offers, in order. */
+const options = () =>
+  screen.queryAllByRole("option").map(({ textContent }) => textContent);
+
+/** The parts of an entry's card that stand out as what the query matched. */
+const highlights = (term: string) =>
+  card(term)
+    .queryAllByRole("mark")
+    .map(({ textContent }) => textContent);
+
+/** Opens a filter's picker and chooses one of its options. */
+async function choose(
+  user: UserEvent,
+  filter: "Glossary" | "Tag",
+  option: string,
+) {
+  await user.click(await picker(filter));
+  await user.click(await screen.findByRole("option", { name: option }));
+}
+
+test("choosing a glossary or a tag lists every entry in it, without a query", async () => {
+  const user = userEvent.setup();
+  await saveGlossary([caffe, { term: "casa" }], "Trip to Rome");
+  await saveGlossary([the, { term: "zia", tags: ["family"] }], "At home");
+  await openRoute("/search");
+
+  // Entries differ in how they write it.
+  await choose(user, "Tag", "drinks");
+  await expectResults(["caffè", "tè"]);
+  expect((await picker("Tag")).value).toBe("drinks");
+  expect(url()).toBe("/search");
+  await expectNoAxeViolations();
+
+  await choose(user, "Glossary", "At home");
+  await expectResults(["tè"]);
+
+  await user.click(await button("Clear tag filter"));
+  await expectResults(["tè", "zia"]);
+
+  await choose(user, "Glossary", "Trip to Rome");
+  await expectResults(["caffè", "casa"]);
+  expect(url()).toBe("/search");
+});
+
+test("a query searches only what the filters leave", async () => {
+  const user = userEvent.setup();
+  await saveGlossary([caffe, { term: "bar" }], "Trip to Rome");
+  await saveGlossary([the], "At home");
+  await searchFor(user, "bar");
+  await expectResults(["bar", "caffè", "tè"]);
+
+  await choose(user, "Tag", "drinks");
+  await expectResults(["caffè", "tè"]);
+  await choose(user, "Glossary", "At home");
+  await expectResults(["tè"]);
+
+  await user.type(await searchField("this"), "q");
+  await expectResults([]);
+  expect(message()).toBe("No entries found");
+});
+
+test("typing in the tag picker narrows the tags it offers", async () => {
+  const user = userEvent.setup();
+  await saveGlossary([
+    { term: "a", tags: ["Travel", "café", "food"] },
+    { term: "b", tags: ["travel", "Seafood"] },
+  ]);
+  await openRoute("/search");
+
+  await user.click(await picker("Tag"));
+  await screen.findByRole("listbox");
+  // Alphabetical, and once however many entries have it.
+  expect(options()).toEqual(["café", "food", "Seafood", "travel"]);
+  await expectNoAxeViolations();
+
+  await user.keyboard("FOOD");
+  await waitFor(() => expect(options()).toEqual(["food", "Seafood"]));
+  await user.clear(await picker("Tag"));
+  await user.keyboard("cafe");
+  await waitFor(() => expect(options()).toEqual(["café"]));
+  await user.keyboard("x");
+  expect(await screen.findByText("No tags found")).toBeTruthy();
+  await expectNoAxeViolations();
+});
+
+test("a tag is chosen, and cleared again, without a mouse", async () => {
+  const user = userEvent.setup();
+  await saveGlossary([caffe, the, { term: "zia", tags: ["family"] }]);
+  await openRoute("/search");
+  await waitFor(async () =>
+    expect(document.activeElement).toBe(await searchField()),
+  );
+  await picker("Tag");
+
+  await user.tab();
+  expect(document.activeElement).toBe(await picker("Glossary"));
+  await user.tab();
+  await user.keyboard("fam");
+  await waitFor(() => expect(options()).toEqual(["family"]));
+  await user.keyboard("{Enter}");
+  await expectResults(["zia"]);
+  expect(document.activeElement).toBe(await picker("Tag"));
+
+  await user.clear(await picker("Tag"));
+  await waitFor(() => expect(message()).toBe(PROMPT));
+  expect(terms()).toEqual([]);
+});
+
 const button = (name: string) => screen.findByRole("button", { name });
 
 /** No sheet is open, and focus is on what this finds. */
@@ -217,6 +377,58 @@ test("a result is the entry's full card, with the name of its glossary", async (
   expect(part("caffè", "Note")).toBe("Also the place.");
   expect(part("caffè", "Tags")).toBe("Drinksbar");
   await expectNoAxeViolations();
+});
+
+test.each([
+  { query: "PLACE", part: "Note", marked: ["Also the place."] },
+  {
+    query: "perche",
+    part: "Example sentences",
+    marked: ["Perché un caffè?"],
+  },
+  { query: "drink", part: "Tags", marked: ["Drinks"] },
+])(
+  "a result matched on its $part has that highlighted",
+  async ({ query, part, marked }) => {
+    const user = userEvent.setup();
+    await saveGlossary([
+      {
+        ...caffe,
+        exampleSentences: ["Un caffè, per favore.", "Perché un caffè?"],
+      },
+    ]);
+
+    await searchFor(user, query);
+
+    await expectResults(["caffè"]);
+    expect(highlights("caffè")).toEqual(marked);
+    expect(
+      within(card("caffè").getByRole("group", { name: part })).getAllByRole(
+        "mark",
+      ),
+    ).toHaveLength(marked.length);
+    await expectNoAxeViolations();
+  },
+);
+
+test("each word highlights what it matched, and filters alone highlight nothing", async () => {
+  const user = userEvent.setup();
+  await saveGlossary([caffe, the]);
+
+  await searchFor(user, "place bar");
+  await expectResults(["caffè"]);
+  expect(highlights("caffè")).toEqual(["Also the place.", "bar"]);
+
+  // The term and translations show for themselves that they matched.
+  await user.clear(await searchField());
+  await user.keyboard("coffee");
+  await expectResults(["caffè"]);
+  expect(highlights("caffè")).toEqual([]);
+
+  await user.clear(await searchField());
+  await choose(user, "Tag", "drinks");
+  await expectResults(["caffè", "tè"]);
+  expect(highlights("caffè")).toEqual([]);
 });
 
 test("editing a result keeps the query, which the URL never has", async () => {
@@ -432,4 +644,121 @@ test("search stays current with changes made in another tab", async () => {
 
   await expectResults(["caffè", "tè"]);
   expect(card("tè").getByText("Drinks")).toBeTruthy();
+});
+
+test("editing keeps the filters, and an entry they leave out can be edited too", async () => {
+  const user = userEvent.setup();
+  const id = await saveGlossary([caffe, { term: "casa" }]);
+  await searchFrom(user, id);
+  await choose(user, "Tag", "Drinks");
+  await expectResults(["caffè"]);
+
+  await openEdit(user, "caffè");
+  expect(url()).toMatch(/^\/search\?sheet=edit&entry=[\da-f-]{36}$/);
+  await fillEntry(user, { term: "casa" });
+  await save(user);
+  await user.click(
+    await screen.findByRole("link", { name: "Edit the existing entry" }),
+  );
+  await waitFor(() =>
+    expect(itemValues("Translation")).toEqual(["translation"]),
+  );
+  await fillEntry(user, { tags: ["drinks"] });
+  await save(user);
+
+  await expectResults(["caffè", "casa"]);
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect((await picker("Glossary")).value).toBe("Trip to Rome");
+  expect((await picker("Tag")).value).toBe("Drinks");
+});
+
+test("an edit that takes an entry out of the filter gives the field focus", async () => {
+  const user = userEvent.setup();
+  await saveGlossary([caffe, the]);
+  await openRoute("/search");
+  await choose(user, "Tag", "drinks");
+
+  await openEdit(user, "tè");
+  await fillEntry(user, { tags: ["hot"] });
+  await save(user);
+
+  await expectResults(["caffè"]);
+  await expectFocusOn(searchField);
+  await user.click(await picker("Tag"));
+  await user.clear(await picker("Tag"));
+  await waitFor(() => expect(options()).toEqual(["bar", "Drinks", "hot"]));
+});
+
+test("Undo brings a filtered result back in its place", async () => {
+  const user = userEvent.setup();
+  const id = await saveGlossary([caffe, { term: "casa" }, the]);
+  await searchFrom(user, id);
+  await expectResults(["caffè", "casa", "tè"]);
+
+  await press(user, "Delete casa");
+  await expectResults(["caffè", "tè"]);
+  await press(user, "Undo");
+  await expectResults(["caffè", "casa", "tè"]);
+  await expectFocusOn(() => button("Edit casa"));
+
+  await press(user, "Delete casa");
+  await expectResults(["caffè", "tè"]);
+  await user.click(await button("Dismiss"));
+  await expectFocusOn(() => button("Edit tè"));
+});
+
+test("closing the bar gives the field focus when a filter leaves the entry out", async () => {
+  const user = userEvent.setup();
+  await saveGlossary([caffe, the, { term: "zia", tags: ["family"] }]);
+  await openRoute("/search");
+  await choose(user, "Tag", "drinks");
+
+  await user.click(await button("Delete caffè"));
+  await expectResults(["tè"]);
+  await choose(user, "Tag", "family");
+  await expectResults(["zia"]);
+  await user.click(await button("Undo"));
+  await expectFocusOn(searchField);
+  expect(terms()).toEqual(["zia"]);
+
+  await choose(user, "Tag", "drinks");
+  await user.click(await button("Delete tè"));
+  await choose(user, "Tag", "family");
+  await expectResults(["zia"]);
+  await user.click(await button("Dismiss"));
+  await expectFocusOn(searchField);
+});
+
+test("a glossary deleted in another tab no longer filters the search", async () => {
+  const user = userEvent.setup();
+  const id = await saveGlossary([caffe]);
+  await saveGlossary([the], "Drinks");
+  await searchFrom(user, id);
+  await expectResults(["caffè"]);
+
+  vi.resetModules();
+  const otherTab = await import("@/lib/storage");
+  await act(() => otherTab.deleteGlossary(id));
+
+  expect(await searchField()).toBeTruthy();
+  await waitFor(() => expect(message()).toBe(PROMPT));
+  expect((await picker("Glossary")).value).toBe("");
+});
+
+test("another filter starts from the first results again", async () => {
+  fakeListEnd();
+  const user = userEvent.setup();
+  const numbered = Array.from({ length: 60 }, (_, index) => ({
+    term: `term ${String(index + 1).padStart(2, "0")}`,
+    tags: ["numbered"],
+  }));
+  await searchFrom(user, await saveGlossary(numbered));
+  await waitFor(() => expect(terms()).toHaveLength(50));
+  await scrollNearBottom();
+  expect(terms()).toHaveLength(60);
+
+  await choose(user, "Tag", "numbered");
+
+  await waitFor(() => expect(terms()).toHaveLength(50));
+  expect(message()).toBe("60 entries found");
 });

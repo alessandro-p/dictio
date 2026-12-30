@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/card";
 import { FieldError } from "@/components/ui/field";
 import { inLanguage } from "@/lib/languages";
+import type { EntryMatches } from "@/lib/search";
 import { openEditSheet } from "@/lib/sheet-url";
 import { deleteEntry, type Entry, type Glossary } from "@/lib/storage";
 import { offerUndo } from "@/lib/undo";
@@ -33,6 +34,7 @@ export function EntryCard({
   entry,
   glossary,
   showsGlossary = false,
+  matches,
   editRef,
 }: {
   entry: Entry;
@@ -40,6 +42,8 @@ export function EntryCard({
   glossary: Glossary;
   /** Names the glossary, where entries of others are listed too. */
   showsGlossary?: boolean;
+  /** What a search matched, to highlight. */
+  matches?: EntryMatches | undefined;
   /** The Edit button, which gets focus back once the edit form closes. */
   editRef?: React.Ref<HTMLButtonElement>;
 }) {
@@ -125,7 +129,9 @@ export function EntryCard({
                 {...inLanguage(glossary.firstLanguage)}
                 className="w-fit wrap-anywhere whitespace-pre-line italic"
               >
-                {sentence}
+                <Highlight isOn={matches?.exampleSentences[index]}>
+                  {sentence}
+                </Highlight>
               </p>
             ))}
           </Part>
@@ -133,16 +139,18 @@ export function EntryCard({
         {entry.note && (
           <Part name="Note">
             <p className="wrap-anywhere whitespace-pre-line text-muted-foreground">
-              {entry.note}
+              <Highlight isOn={matches?.note}>{entry.note}</Highlight>
             </p>
           </Part>
         )}
         {entry.tags.length > 0 && (
           <Part name="Tags" className="flex flex-wrap gap-1.5">
-            {entry.tags.map((tag) => (
+            {entry.tags.map((tag, index) => (
               <Badge
                 key={tag}
-                variant="secondary"
+                {...(matches?.tags[index]
+                  ? { variant: "default", render: <mark /> }
+                  : { variant: "secondary" })}
                 className="h-auto max-w-full wrap-anywhere whitespace-normal"
               >
                 {tag}
@@ -152,6 +160,22 @@ export function EntryCard({
         )}
       </CardContent>
     </Card>
+  );
+}
+
+/** Has a text stand out as what a search matched. */
+function Highlight({
+  isOn = false,
+  children,
+}: {
+  isOn?: boolean | undefined;
+  children: string;
+}) {
+  if (!isOn) return children;
+  return (
+    <mark className="rounded-sm bg-accent box-decoration-clone px-1 py-0.5 text-accent-foreground">
+      {children}
+    </mark>
   );
 }
 

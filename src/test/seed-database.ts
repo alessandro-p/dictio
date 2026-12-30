@@ -25,6 +25,7 @@ export function createStores(database: IDBDatabase) {
   glossaries.createIndex("nameKey", "nameKey", { unique: true });
   const entries = database.createObjectStore("entries", { keyPath: "id" });
   entries.createIndex("glossaryId", "glossaryId");
+  entries.createIndex("tags", "tags", { multiEntry: true });
   entries.createIndex("[glossaryId+termKey]", ["glossaryId", "termKey"], {
     unique: true,
   });

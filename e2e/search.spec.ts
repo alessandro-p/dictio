@@ -3,11 +3,14 @@ import { expect, test, type Page } from "@playwright/test";
 import { addEntry } from "./new-entry";
 import { createGlossary } from "./new-glossary";
 
+/** The link on home, or the one in a glossary, which filters by it. */
 const searchLink = (page: Page) =>
-  page.getByRole("link", { name: "Search every glossary" });
+  page.getByRole("link", { name: /^Search (every|this) glossary$/ });
 
-const searchField = (page: Page) =>
-  page.getByRole("searchbox", { name: "Search every glossary" });
+const searchField = (page: Page) => page.getByRole("searchbox");
+
+const filter = (page: Page, name: "Glossary" | "Tag") =>
+  page.getByRole("combobox", { name });
 
 const prompt = (page: Page) => page.getByText("Find an entry by its term");
 
@@ -24,6 +27,7 @@ test("search opens with its field focused, and the query never reaches a URL", a
   await createGlossaryWithEntry(page);
   await searchLink(page).click();
   await expect(searchField(page)).toBeFocused();
+  await expect(filter(page, "Glossary")).toHaveValue("Trip to Rome");
   await expect(page).toHaveURL("/search");
   const requested: string[] = [];
   page.on("request", (request) => requested.push(request.url()));
@@ -62,6 +66,7 @@ test("coming back finds the search as it was, and opening it anew starts afresh"
 
   await page.goBack();
   await expect(searchField(page)).toHaveValue("coffee");
+  await expect(filter(page, "Glossary")).toHaveValue("Trip to Rome");
   await expect(page.getByRole("button", { name: "Edit caffè" })).toBeVisible();
   await expect(searchField(page)).not.toBeFocused();
 
@@ -69,6 +74,7 @@ test("coming back finds the search as it was, and opening it anew starts afresh"
   await searchLink(page).click();
   await expect(searchField(page)).toBeFocused();
   await expect(searchField(page)).toHaveValue("");
+  await expect(filter(page, "Glossary")).toHaveValue("");
   await expect(prompt(page)).toBeVisible();
 });
 
