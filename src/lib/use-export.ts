@@ -5,7 +5,7 @@ import { useState } from "react";
 import { today } from "@/lib/calendar-date";
 import { downloadJson } from "@/lib/download";
 import { ignoreSecondTap } from "@/lib/ignore-second-tap";
-import { buildExport, recordExport } from "@/lib/storage";
+import { buildExport, recordExport, type LastExport } from "@/lib/storage";
 
 const FAILURES = {
   "not-exported":
@@ -14,8 +14,12 @@ const FAILURES = {
 };
 
 /** What an Export button does, and what to say if it fails. */
-export function useExport() {
-  const [failure, setFailure] = useState<keyof typeof FAILURES>();
+export function useExport(lastExport: LastExport | null | undefined) {
+  const [failure, setFailure] = useState<{
+    reason: keyof typeof FAILURES;
+    /** When the last export was that had succeeded by then. */
+    lastExportAt: number | undefined;
+  }>();
   const [isExporting, setIsExporting] = useState(false);
 
   async function handleExport() {
@@ -25,14 +29,21 @@ export function useExport() {
     setIsExporting(true);
     // Taken away first, so that a second failure is announced too.
     setFailure(undefined);
-    setFailure(await exportData());
+    const reason = await exportData();
+    if (reason) setFailure({ reason, lastExportAt: lastExport?.at });
     setIsExporting(false);
   }
 
   return {
     handleExport,
-    /** Why the last export failed, for the person to read. */
-    exportFailure: failure && FAILURES[failure],
+    /**
+     * Why the last export here failed, for the person to read. Gone once a later
+     * one succeeds, wherever it was made.
+     */
+    exportFailure:
+      failure && failure.lastExportAt === lastExport?.at
+        ? FAILURES[failure.reason]
+        : undefined,
   };
 }
 

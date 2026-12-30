@@ -15,9 +15,8 @@ import { YourDataSkeleton } from "./your-data-skeleton";
 export function YourData() {
   use(browser("The last export is stored in this browser's IndexedDB."));
 
-  const { handleExport, exportFailure } = useExport();
-
   const lastExport = useLastExport();
+  const { handleExport, exportFailure } = useExport(lastExport);
   const currentDate = useToday();
   if (lastExport === undefined) return <YourDataSkeleton />;
 
@@ -25,7 +24,9 @@ export function YourData() {
     <div className="flex flex-col items-start gap-4">
       <p role="status">
         Last export:{" "}
-        {lastExport === null ? "never" : daysAgoText(lastExport, currentDate)}
+        {lastExport === null
+          ? "never"
+          : daysAgoText(lastExport.date, currentDate)}
       </p>
       <Button onClick={handleExport}>Export</Button>
       {exportFailure && <FieldError>{exportFailure}</FieldError>}

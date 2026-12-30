@@ -166,6 +166,40 @@ test("an export that can't read everything downloads and records nothing, and sa
   expect(await downloads[0]?.text()).toContain("casa");
 });
 
+test.each([
+  { before: "no export", hasExported: false },
+  { before: "an export the same day", hasExported: true },
+])(
+  "an export failure goes once a later export succeeds in another tab, after $before",
+  async ({ hasExported }) => {
+    const user = userEvent.setup();
+    collectDownloads();
+    vi.setSystemTime(new Date(2026, 2, 5, 12));
+    await saveGlossary([{ term: "casa" }]);
+    await openYourData();
+    vi.resetModules();
+    const otherTab = await import("@/lib/storage");
+    if (hasExported) {
+      await otherTab.recordExport("2026-03-05");
+      await vi.waitFor(() => expect(lastExport()).toBe("Last export: today"));
+    }
+    const failedRead = vi
+      .spyOn(IDBIndex.prototype, "getAll")
+      .mockImplementation(() => {
+        throw new DOMException("The disk is broken", "UnknownError");
+      });
+    await press(user, "Export");
+    await vi.waitFor(() => expect(alert()).toBeDefined());
+    failedRead.mockRestore();
+
+    vi.setSystemTime(new Date(2026, 2, 5, 13));
+    await otherTab.recordExport("2026-03-05");
+
+    await vi.waitFor(() => expect(alert()).toBeUndefined());
+    expect(lastExport()).toBe("Last export: today");
+  },
+);
+
 test("a full disk doesn't stop an export, only its date from being kept", async () => {
   const user = userEvent.setup();
   const downloads = collectDownloads();

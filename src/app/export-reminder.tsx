@@ -19,7 +19,7 @@ import {
   type CalendarDate,
 } from "@/lib/calendar-date";
 import { ignoreSecondTap } from "@/lib/ignore-second-tap";
-import { snoozeExportReminder } from "@/lib/storage";
+import { snoozeExportReminder, type LastExport } from "@/lib/storage";
 import { useExport } from "@/lib/use-export";
 import { useToday } from "@/lib/use-today";
 
@@ -33,7 +33,7 @@ export function ExportReminder({
   findNextFocus,
 }: {
   hasEntries: boolean;
-  lastExport: CalendarDate | null;
+  lastExport: LastExport | null;
   /** The day from which it can show again, if it has been dismissed. */
   snoozedUntil: CalendarDate | null;
   /** What gets the focus that the reminder had when it goes. */
@@ -41,12 +41,12 @@ export function ExportReminder({
 }) {
   const headingId = useId();
   const currentDate = useToday();
-  const { handleExport, exportFailure } = useExport();
+  const { handleExport, exportFailure } = useExport(lastExport);
   const [dismissFailed, setDismissFailed] = useState(false);
   const isDue =
     hasEntries &&
     (lastExport === null ||
-      daysBetween(lastExport, currentDate) >= REMINDER_DAYS) &&
+      daysBetween(lastExport.date, currentDate) >= REMINDER_DAYS) &&
     (snoozedUntil === null || currentDate >= snoozedUntil);
   useFocusOnceGone(isDue, findNextFocus);
   if (!isDue) return null;
@@ -75,7 +75,7 @@ export function ExportReminder({
           <CardDescription>
             {lastExport === null
               ? "You haven't exported your data yet."
-              : `Your last export was ${daysAgoText(lastExport, currentDate)}.`}{" "}
+              : `Your last export was ${daysAgoText(lastExport.date, currentDate)}.`}{" "}
             This browser can lose it. An exported file is the real backup.
           </CardDescription>
         </CardHeader>

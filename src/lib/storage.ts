@@ -148,17 +148,26 @@ type StoredEntry = Entry & {
   termKey: string;
 };
 
-/**
- * Something dictio remembers that isn't a person's content:
- * - `lastGlossaryId`: the glossary that the last new entry went to.
- * - `lastExport`: the `CalendarDate` of the last export.
- * - `exportReminderSnoozedUntil`: the `CalendarDate` from which the export
- *   reminder can show again, once dismissed.
- */
-type Setting = {
-  key: "lastGlossaryId" | "lastExport" | "exportReminderSnoozedUntil";
-  value: string;
+/** The last export. */
+export type LastExport = {
+  date: CalendarDate;
+  /** Tells it from the exports before it, also those of the same day. */
+  at: number;
 };
+
+/** What dictio remembers that isn't a person's content. */
+type Settings = {
+  /** The glossary that the last new entry went to. */
+  lastGlossaryId: string;
+  lastExport: LastExport;
+  /** The day from which the export reminder can show again, once dismissed. */
+  exportReminderSnoozedUntil: CalendarDate;
+};
+
+/** One of the settings, as stored. */
+type Setting = {
+  [Key in keyof Settings]: { key: Key; value: Settings[Key] };
+}[keyof Settings];
 
 class DictioDatabase extends Dexie {
   declare readonly glossaries: Table<StoredGlossary, string>;
@@ -503,10 +512,9 @@ export function useLastGlossaryId(): string | null | undefined {
 }
 
 /**
- * The day of the last export. Undefined while loading, null if there hasn't
- * been one.
+ * The last export. Undefined while loading, null if there hasn't been one.
  */
-export function useLastExport(): CalendarDate | null | undefined {
+export function useLastExport(): LastExport | null | undefined {
   return useSetting("lastExport");
 }
 
@@ -520,11 +528,12 @@ export function useExportReminderSnoozedUntil():
 }
 
 /** A setting's value. Undefined while loading, null if it isn't set. */
-function useSetting(key: Setting["key"]) {
+function useSetting<Key extends keyof Settings>(key: Key) {
   return useLiveQuery(async () => {
     const db = await openDatabase();
     const setting = await db.settings.get(key).catch(reportFailedRead);
-    return setting?.value ?? null;
+    // The setting under a key is the one for that key.
+    return (setting?.value ?? null) as Settings[Key] | null;
   }, [key]);
 }
 
@@ -830,21 +839,23 @@ export async function buildExport(): Promise<
 
 /** Records the day of an export, once its file has been downloaded. */
 export function recordExport(date: CalendarDate) {
-  return saveSetting("lastExport", date);
+  return saveSetting({
+    key: "lastExport",
+    value: { date, at: Date.now() },
+  });
 }
 
 /** Keeps the export reminder away until this day. */
 export function snoozeExportReminder(until: CalendarDate) {
-  return saveSetting("exportReminderSnoozedUntil", until);
+  return saveSetting({ key: "exportReminderSnoozedUntil", value: until });
 }
 
 async function saveSetting(
-  key: Setting["key"],
-  value: string,
+  setting: Setting,
 ): Promise<{ ok: true } | { ok: false; error: "storage-failed" }> {
   try {
     const db = await openDatabase();
-    await db.settings.put({ key, value });
+    await db.settings.put(setting);
     return { ok: true };
   } catch {
     return { ok: false, error: "storage-failed" };
