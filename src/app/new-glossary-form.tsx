@@ -29,13 +29,16 @@ export function NewGlossaryForm() {
     event.preventDefault();
     // A double tap would otherwise find its own first save as a duplicate.
     if (isSaving) return;
-    const values = Object.fromEntries(new FormData(event.currentTarget));
+    const form = event.currentTarget;
+    const values = Object.fromEntries(new FormData(form));
     setIsSaving(true);
     const result = await createGlossary(values);
     if (result.ok) {
       // Takes the sheet's history entry, so Back from the glossary goes home.
-      // The entry is home's own if the person closed the sheet meanwhile.
-      if (isSheetOpen("new-glossary")) {
+      // Only while this form's sheet is open: closed meanwhile, the entry is
+      // home's own, or another sheet's. The form leaves the page a moment after
+      // the URL changes, so both are asked.
+      if (form.isConnected && isSheetOpen("new-glossary")) {
         router.replace(`/glossary?id=${result.id}`);
       }
       return;

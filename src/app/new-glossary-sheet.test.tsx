@@ -7,7 +7,6 @@ import { expectNoAxeViolations } from "@/test/axe";
 import {
   addGlossary,
   fillNewGlossary,
-  glossaryNames,
   openNewGlossary,
 } from "@/test/new-glossary";
 import { openRoute } from "@/test/routes";
@@ -125,7 +124,7 @@ test("saving opens the new glossary, and Back from it goes home without the shee
   expect(screen.queryByRole("dialog")).toBeNull();
 });
 
-test("closing the sheet while it saves stays on home", async () => {
+test("a save that finishes after its sheet was closed leaves home and the next sheet alone", async () => {
   const user = userEvent.setup();
   await openRoute("/");
   await openNewGlossary(user);
@@ -135,10 +134,15 @@ test("closing the sheet while it saves stays on home", async () => {
   await user.click(screen.getByRole("button", { name: "Create glossary" }));
   await user.keyboard("{Escape}");
   await expectClosedSheet();
+  expect(location.pathname + location.search).toBe("/");
+  await openNewGlossary(user);
+  await user.type(screen.getByLabelText("Name"), "Verbs");
   finishOtherWrite();
 
-  await waitFor(() => expect(glossaryNames()).toEqual(["Trip to Rome"]));
-  expect(location.pathname + location.search).toBe("/");
+  // Hidden behind the sheet, home lists the glossary once it is saved.
+  await screen.findByRole("link", { name: "Trip to Rome", hidden: true });
+  expect(location.pathname + location.search).toBe("/?sheet=new-glossary");
+  expect(screen.getByLabelText<HTMLInputElement>("Name").value).toBe("Verbs");
 });
 
 /** Another tab writing to the database, which makes other writes wait. */
