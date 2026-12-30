@@ -6,9 +6,10 @@ import { beforeEach, expect, test, vi, type MockInstance } from "vitest";
 
 import { expectNoAxeViolations } from "@/test/axe";
 import {
+  addGlossary,
   fillNewGlossary,
   glossaryNames,
-  submitNewGlossary,
+  openNewGlossary,
 } from "@/test/new-glossary";
 import { seedDatabase } from "@/test/seed-database";
 
@@ -21,7 +22,13 @@ const reload = vi.fn();
 beforeEach(() => {
   reload.mockClear();
   // jsdom can't navigate, and its own location.reload can't be replaced.
-  vi.stubGlobal("location", { href: "http://localhost:3000/", reload });
+  vi.stubGlobal("location", {
+    href: "http://localhost:3000/",
+    get search() {
+      return document.location.search;
+    },
+    reload,
+  });
 });
 
 async function openDictio() {
@@ -108,7 +115,7 @@ test("the root layout shows a banner that can't be dismissed", async () => {
   ).toBe("/settings");
   expect(within(banner).queryByRole("button")).toBeNull();
   expect(
-    await screen.findByRole("form", { name: "New glossary" }),
+    await screen.findByRole("button", { name: "New glossary" }),
   ).toBeTruthy();
   await expectNoAxeViolations();
 });
@@ -129,8 +136,8 @@ const italianToEnglish = { first: "Italian", destination: "English" };
 /** Home, listing a glossary the person has already saved. */
 async function openDictioWithAGlossary(user: UserEvent) {
   await openDictio();
-  await screen.findByRole("form", { name: "New glossary" });
-  await submitNewGlossary(user, { name: "Trip to Rome", ...italianToEnglish });
+  await screen.findByRole("button", { name: "New glossary" });
+  await addGlossary(user, { name: "Trip to Rome", ...italianToEnglish });
   await waitFor(() => expect(glossaryNames()).toEqual(["Trip to Rome"]));
 }
 
@@ -140,7 +147,7 @@ test("a dropped connection is reopened, and the next glossary is saved", async (
   await openDictioWithAGlossary(user);
 
   dropConnections(open);
-  await submitNewGlossary(user, { name: "Verbs", ...italianToEnglish });
+  await addGlossary(user, { name: "Verbs", ...italianToEnglish });
 
   await waitFor(() =>
     expect(glossaryNames()).toEqual(["Trip to Rome", "Verbs"]),
@@ -152,7 +159,8 @@ test("a dropped connection that can't be reopened gets the same notice", async (
   const user = userEvent.setup();
   const open = vi.spyOn(indexedDB, "open");
   await openDictio();
-  await screen.findByRole("form", { name: "New glossary" });
+  await screen.findByRole("button", { name: "New glossary" });
+  await openNewGlossary(user);
   await fillNewGlossary(user, { name: "Trip to Rome", ...italianToEnglish });
 
   dropConnections(open);
@@ -193,7 +201,7 @@ test("a connection dropped after a save that began while the database was openin
   open.mockImplementation(() => {
     throw new DOMException("Storage is gone", "UnknownError");
   });
-  await submitNewGlossary(user, { name: "Verbs", ...italianToEnglish });
+  await addGlossary(user, { name: "Verbs", ...italianToEnglish });
 
   await expectBlockingNotice("dictio can't store data in this browser.");
 });
@@ -265,7 +273,8 @@ function dropConnections(open: MockInstance<IDBFactory["open"]>) {
 test("a tab left open while another one upgrades the database is blocked, keeping what was typed", async () => {
   const user = userEvent.setup();
   await openDictio();
-  await screen.findByRole("form", { name: "New glossary" });
+  await screen.findByRole("button", { name: "New glossary" });
+  await openNewGlossary(user);
   const name = screen.getByLabelText<HTMLInputElement>("Name");
   await user.type(name, "Half-typed");
   expect(screen.queryByRole("alertdialog")).toBeNull();
@@ -281,7 +290,7 @@ test("a tab left open while another one upgrades the database is blocked, keepin
 
 test("a blocked tab doesn't reopen the database when the newer dictio writes to it", async () => {
   await openDictio();
-  await screen.findByRole("form", { name: "New glossary" });
+  await screen.findByRole("button", { name: "New glossary" });
   const newer = new Dexie("dictio");
   newer.version(2).stores({ glossaries: "id, &nameKey" });
   await newer.open();
@@ -305,7 +314,7 @@ test("deleting the database, as from devtools, doesn't block dictio", async () =
     request.onsuccess = resolve;
     request.onerror = () => reject(request.error);
   });
-  await submitNewGlossary(user, { name: "Verbs", ...italianToEnglish });
+  await addGlossary(user, { name: "Verbs", ...italianToEnglish });
 
   // The database is made again, without what was in the deleted one.
   await waitFor(() => expect(glossaryNames()).toEqual(["Verbs"]));

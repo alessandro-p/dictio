@@ -3,6 +3,12 @@ import type { UserEvent } from "@testing-library/user-event";
 
 type FormValues = { name?: string; first?: string; destination?: string };
 
+/** Opens the New glossary sheet from home's + button. */
+export async function openNewGlossary(user: UserEvent) {
+  await user.click(await screen.findByRole("button", { name: "New glossary" }));
+  return screen.findByRole("dialog", { name: "New glossary" });
+}
+
 export async function fillNewGlossary(user: UserEvent, values: FormValues) {
   const name = screen.getByLabelText("Name");
   await user.clear(name);
@@ -24,7 +30,16 @@ export async function submitNewGlossary(user: UserEvent, values: FormValues) {
   await user.click(screen.getByRole("button", { name: "Create glossary" }));
 }
 
-/** The names of the glossaries home lists, in order. */
+/** Creates a glossary from home, as a person does. */
+export async function addGlossary(
+  user: UserEvent,
+  values: Required<FormValues>,
+) {
+  await openNewGlossary(user);
+  await submitNewGlossary(user, values);
+}
+
+/** The names of the glossaries home lists, in order. None while a sheet is open. */
 export function glossaryNames() {
   return screen
     .queryAllByRole("listitem")

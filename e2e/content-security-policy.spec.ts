@@ -48,7 +48,9 @@ test("dictio works within the policy", async ({ page }) => {
   });
   await page.goto("/", { waitUntil: "networkidle" });
 
-  await expect(page.getByText("No glossaries yet.")).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Welcome to dictio" }),
+  ).toBeVisible();
   // The banner's link is prefetched, and Settings is still to be built.
   expect(errors.filter((error) => !error.includes("404"))).toEqual([]);
 });

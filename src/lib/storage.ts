@@ -6,6 +6,7 @@ import { useSyncExternalStore } from "react";
 import { z } from "zod";
 
 import { LANGUAGES } from "@/lib/languages";
+import { leastUsedTint, type Tint } from "@/lib/tints";
 
 const newGlossarySchema = z
   .object({
@@ -35,22 +36,31 @@ function languageSchema(message: string) {
 
 type NewGlossary = z.infer<typeof newGlossarySchema>;
 
-export type Glossary = NewGlossary & { id: string };
+/** What is stored about a glossary, apart from its entries. */
+type GlossaryRecord = NewGlossary & { id: string; tint: Tint };
+
+export type Glossary = GlossaryRecord & { entryCount: number };
 
 /** A message for each field that breaks a rule. */
 export type GlossaryFieldErrors = Partial<Record<keyof NewGlossary, string>>;
 
-type StoredGlossary = Glossary & {
+type StoredGlossary = GlossaryRecord & {
   /** The normalised name, whose unique index keeps glossary names unique. */
   nameKey: string;
 };
 
+type StoredEntry = { id: string; glossaryId: string };
+
 class DictioDatabase extends Dexie {
   declare readonly glossaries: Table<StoredGlossary, string>;
+  declare readonly entries: Table<StoredEntry, string>;
 
   constructor() {
     super("dictio");
-    this.version(1).stores({ glossaries: "id, &nameKey" });
+    this.version(1).stores({
+      glossaries: "id, &nameKey",
+      entries: "id, glossaryId",
+    });
   }
 }
 
@@ -174,9 +184,43 @@ const alphabetical = new Intl.Collator("en");
 export function useGlossaries(): Glossary[] | undefined {
   return useLiveQuery(async () => {
     const db = await openDatabase();
+    // One read after the other. Started together, whichever fails second can
+    // hide why the first one did.
     const glossaries = await db.glossaries.toArray().catch(reportFailedRead);
-    return glossaries.sort((a, b) => alphabetical.compare(a.name, b.name));
+    const entryGlossaryIds = await db.entries
+      .orderBy("glossaryId")
+      .keys()
+      .catch(reportFailedRead);
+
+    const entryCounts = new Map<unknown, number>();
+    for (const id of entryGlossaryIds) {
+      entryCounts.set(id, (entryCounts.get(id) ?? 0) + 1);
+    }
+    return glossaries
+      .map((glossary) => ({
+        ...glossary,
+        entryCount: entryCounts.get(glossary.id) ?? 0,
+      }))
+      .sort((a, b) => alphabetical.compare(a.name, b.name));
   });
+}
+
+/** One glossary. Undefined while loading, null if this browser hasn't got it. */
+export function useGlossary(id: string): Glossary | null | undefined {
+  const read = useLiveQuery(async () => {
+    const db = await openDatabase();
+    const glossary = await db.glossaries.get(id).catch(reportFailedRead);
+    if (!glossary) return { id, glossary: null };
+    const entryCount = await db.entries
+      .where({ glossaryId: id })
+      .count()
+      .catch(reportFailedRead);
+    return { id, glossary: { ...glossary, entryCount } };
+  }, [id]);
+
+  // After a change of id, the live query returns the last glossary until it
+  // has read the next one.
+  return read?.id === id ? read.glossary : undefined;
 }
 
 /**
@@ -215,13 +259,19 @@ export async function createGlossary(
 
   try {
     // Inside the try: browsers only offer randomUUID over HTTPS or localhost.
-    const glossary: Glossary = { id: crypto.randomUUID(), ...parsed.data };
+    const id = crypto.randomUUID();
     const db = await openDatabase();
-    await db.glossaries.add({
-      ...glossary,
-      nameKey: glossary.name.toLowerCase(),
+    // One transaction, so two tabs can't both take the same least-used tint.
+    await db.transaction("rw", db.glossaries, async () => {
+      const glossaries = await db.glossaries.toArray();
+      await db.glossaries.add({
+        id,
+        ...parsed.data,
+        tint: leastUsedTint(glossaries.map(({ tint }) => tint)),
+        nameKey: parsed.data.name.toLowerCase(),
+      });
     });
-    return { ok: true, id: glossary.id };
+    return { ok: true, id };
   } catch (error) {
     return {
       ok: false,
