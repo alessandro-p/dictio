@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { openSheet } from "@/lib/sheet-url";
 import { useGlossaries, useLastGlossaryId, type Glossary } from "@/lib/storage";
+import { useFocusAfterUndo } from "@/lib/undo";
 
 import { GlossaryCard } from "./glossary-card";
 import { HomeSkeleton } from "./home-skeleton";
@@ -25,6 +26,7 @@ export function HomeGlossaries() {
   const plusRef = useRef<HTMLButtonElement>(null);
   const glossaries = useGlossaries();
   const lastGlossaryId = useLastGlossaryId();
+  useFocusAfterUndo(() => plusRef.current);
   if (!glossaries || lastGlossaryId === undefined) return <HomeSkeleton />;
 
   return (

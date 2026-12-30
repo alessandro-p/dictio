@@ -98,7 +98,8 @@ async function expectBlockingNotice(message: string) {
 
 /** Behind the notice, a read that can't finish leaves home as it was. */
 function expectHomeStillLoading() {
-  expect(screen.getByRole("status", { hidden: true }).textContent).toBe(
+  const home = within(screen.getByRole("main", { hidden: true }));
+  expect(home.getByRole("status", { hidden: true }).textContent).toBe(
     "Loading your glossaries…",
   );
 }

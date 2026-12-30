@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Nunito } from "next/font/google";
 import { DatabaseNotice } from "@/components/database-notice";
 import { PlaygroundBanner } from "@/components/playground-banner";
+import { UndoBar } from "@/components/undo-bar";
 import "./globals.css";
 
 const nunito = Nunito({
@@ -20,6 +21,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="flex min-h-full flex-col">
         <PlaygroundBanner />
         {children}
+        <UndoBar />
         <DatabaseNotice />
       </body>
     </html>
