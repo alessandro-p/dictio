@@ -46,7 +46,13 @@ function SettingsSection({
   children: React.ReactNode;
 }) {
   return (
-    <section id={id} aria-labelledby={headingId(id)} className="scroll-mt-4">
+    <section
+      id={id}
+      aria-labelledby={headingId(id)}
+      // For a link to the section to move focus to.
+      tabIndex={-1}
+      className="scroll-mt-4 rounded-xl"
+    >
       <Card>
         <CardHeader>
           <CardTitle>

@@ -91,6 +91,46 @@ async function followBannerLink(page: Page) {
 test.describe("on a phone", () => {
   test.use({ viewport });
 
+  test("after the banner's link, Tab carries on from About your data", async ({
+    page,
+  }) => {
+    const about = page.getByRole("region", { name: "About your data" });
+    const first = page.getByRole("link", { name: "Go to Your data" });
+    const expectTabIntoAbout = async () => {
+      await expect(about).toBeFocused();
+      await page.keyboard.press("Tab");
+      await expect(first).toBeFocused();
+    };
+
+    // From another screen.
+    await page.goto("/");
+    await followBannerLink(page);
+    await expectTabIntoAbout();
+
+    // From Settings, already at the section's URL.
+    await followBannerLink(page);
+    await expectTabIntoAbout();
+
+    // From a screen that Settings was shown before.
+    await page.getByRole("link", { name: "Back to your glossaries" }).click();
+    await followBannerLink(page);
+    await expectTabIntoAbout();
+
+    // From the top of Settings.
+    await page.goto("/settings");
+    await expect(page.getByRole("radiogroup")).toBeVisible();
+    await followBannerLink(page);
+    await expectTabIntoAbout();
+
+    // To a section with nothing to Tab to, so on to the one after it.
+    await page.keyboard.press("Enter");
+    await expect(
+      page.getByRole("region", { name: "Your data", exact: true }),
+    ).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(first).toBeFocused();
+  });
+
   test("Back from a section returns to the top of Settings", async ({
     page,
   }) => {
