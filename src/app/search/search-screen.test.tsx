@@ -3,7 +3,7 @@ import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { expect, test, vi } from "vitest";
 
 import { expectNoAxeViolations } from "@/test/axe";
-import { keepDatabaseBusy } from "@/test/busy-database";
+import { holdListAfterDelete, keepDatabaseBusy } from "@/test/busy-database";
 import {
   card,
   field,
@@ -683,6 +683,21 @@ test.each([
     await expectFocusOn(() => button(next));
   },
 );
+
+test("dismissing the bar while the deleted card is still listed gives a neighbour focus", async () => {
+  const user = userEvent.setup();
+  await saveGlossary([caffe, the, { term: "un bar" }]);
+  await searchFor(user, "bar");
+  await expectResults(["un bar", "caffè", "tè"]);
+  const finish = await holdListAfterDelete(() => press(user, "Delete tè"));
+
+  await user.click(await button("Dismiss"));
+  expect(terms()).toEqual(["un bar", "caffè", "tè"]);
+  finish();
+
+  await expectResults(["un bar", "caffè"]);
+  await expectFocusOn(() => button("Edit caffè"));
+});
 
 test("closing the bar gives the field focus when the entry isn't in the results", async () => {
   const user = userEvent.setup();

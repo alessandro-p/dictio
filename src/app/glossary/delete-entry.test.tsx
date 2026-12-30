@@ -4,7 +4,7 @@ import { Dexie } from "dexie";
 import { expect, test, vi } from "vitest";
 
 import { expectNoAxeViolations } from "@/test/axe";
-import { keepDatabaseBusy } from "@/test/busy-database";
+import { holdListAfterDelete, keepDatabaseBusy } from "@/test/busy-database";
 import { card, field, fillEntry, press, save, terms } from "@/test/entry-form";
 import { openRoute } from "@/test/routes";
 import { saveGlossary } from "@/test/saved-glossary";
@@ -413,6 +413,21 @@ test.each([
     await expectFocusOn(next);
   },
 );
+
+test("dismissing the bar while the deleted card is still listed gives a neighbour focus", async () => {
+  const user = userEvent.setup();
+  const id = await saveGlossary([casa, mela, zia]);
+  await openRoute(`/glossary?id=${id}`);
+  await button("Delete zia");
+  const finish = await holdListAfterDelete(() => press(user, "Delete zia"));
+
+  await user.click(await button("Dismiss"));
+  expect(terms()).toEqual(["casa", "mela", "zia"]);
+  finish();
+
+  await waitFor(() => expect(terms()).toEqual(["casa", "mela"]));
+  await expectFocusOn("Edit mela");
+});
 
 test("the only entry's bar gives + focus when dismissed, and its card after Undo", async () => {
   const user = userEvent.setup();

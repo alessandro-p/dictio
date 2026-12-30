@@ -45,12 +45,13 @@ function StoredGlossary({ id }: { id: string }) {
   // To the restored entry's card, or the one that took the deleted one's place.
   useFocusAfterUndo(({ entry, isRestored }) => {
     if (!entries || entry.glossaryId !== id) return plusRef.current;
+    const isListed = entries.some((other) => other.id === entry.id);
+    // It is about to come, or to go, and a card that goes takes focus with it.
+    if (isRestored !== isListed) return null;
     const next = isRestored
-      ? entries.find((other) => other.id === entry.id)
+      ? entry
       : (entries.find((other) => compareEntries(other, entry) > 0) ??
         entries.at(-1));
-    // Its card is about to come.
-    if (isRestored && !next) return null;
     return (next && editButtons.find(next.id)) ?? plusRef.current;
   });
 

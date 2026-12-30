@@ -68,8 +68,8 @@ function OpenSearch() {
   useFocusAfterUndo(({ entry, isRestored }) => {
     if (!search) return null;
     const isListed = search.entries.some(({ id }) => id === entry.id);
-    // It is about to come.
-    if (isRestored && !isListed && passesFilters(entry, search.filters)) {
+    // It is about to come, or to go, and a card that goes takes focus with it.
+    if (isRestored !== isListed && passesFilters(entry, search.filters)) {
       return null;
     }
     const next = isRestored ? entry : findNeighbour(entry, search, query);
