@@ -65,6 +65,19 @@ test("a sheet reopens on reload, and closing it leaves its history entry", async
   await expect(plus).toBeFocused();
 });
 
+test("closing a sheet that a link opened stays on home", async ({ page }) => {
+  await page.goto("/?sheet=new-glossary");
+  const sheet = page.getByRole("dialog", { name: "New glossary" });
+
+  await sheet.getByRole("button", { name: "Close" }).click();
+
+  await expect(page).toHaveURL("/");
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await expect(
+    page.getByRole("button", { name: "New glossary" }),
+  ).toBeFocused();
+});
+
 test("a double click on close doesn't leave home as well", async ({ page }) => {
   await page.goto("/glossary");
   await page.getByRole("link", { name: "Go to your glossaries" }).click();
