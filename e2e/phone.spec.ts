@@ -99,6 +99,8 @@ test("everything to tap is at least 44px", async ({ page }) => {
   await expect(
     page.getByRole("link", { name: "A", exact: true }),
   ).toBeVisible();
+  // Of the export reminder.
+  await expect(page.getByRole("button", { name: "Export" })).toBeVisible();
   expect(await smallTargets(page, "main")).toEqual([]);
   await page.getByRole("button", { name: "Add", exact: true }).click();
   await expect.poll(() => smallTargets(page, "menu")).toEqual([]);
@@ -126,6 +128,7 @@ test("everything to tap is at least 44px", async ({ page }) => {
   for (const choice of await choices.all()) {
     expect((await choice.boundingBox())?.height).toBeGreaterThanOrEqual(44);
   }
+  await expect(page.getByRole("button", { name: "Export" })).toBeVisible();
   expect(await smallTargets(page, "main")).toEqual([]);
 });
 
