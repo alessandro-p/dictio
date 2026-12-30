@@ -1,7 +1,8 @@
 import "fake-indexeddb/auto";
 import { cleanup } from "@testing-library/react";
-import { afterEach, vi } from "vitest";
+import { afterEach, beforeEach, vi } from "vitest";
 
+import { fakeDevice } from "@/test/device";
 import { announceUrlChanges } from "@/test/navigation";
 
 vi.mock("next/navigation", () => import("@/test/navigation"));
@@ -10,6 +11,10 @@ announceUrlChanges();
 
 // jsdom has no layout, so it has nothing to scroll and leaves this out.
 Element.prototype.scrollIntoView = () => {};
+
+beforeEach(() => {
+  fakeDevice("light");
+});
 
 afterEach(async () => {
   cleanup();
