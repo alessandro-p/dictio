@@ -1,6 +1,13 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -48,7 +55,7 @@ export function ExportReminder({
     (lastExport === null ||
       daysBetween(lastExport.date, currentDate) >= REMINDER_DAYS) &&
     (snoozedUntil === null || currentDate >= snoozedUntil);
-  useFocusOnceGone(isDue, findNextFocus);
+  const sectionRef = useFocusOnceGone(findNextFocus);
   if (!isDue) return null;
 
   async function handleDismiss() {
@@ -64,7 +71,7 @@ export function ExportReminder({
     : exportFailure;
 
   return (
-    <section aria-labelledby={headingId} className="mb-6">
+    <section ref={sectionRef} aria-labelledby={headingId} className="mb-6">
       <Card>
         <CardHeader>
           <CardTitle>
@@ -100,18 +107,27 @@ export function ExportReminder({
   );
 }
 
-/** Focuses what it finds, once something has gone and left focus nowhere. */
-function useFocusOnceGone(isShown: boolean, find: () => HTMLElement | null) {
-  const wasShown = useRef(isShown);
+/**
+ * For the element of the ref it gives: focuses what it finds, if focus was in
+ * that element as it went.
+ */
+function useFocusOnceGone(find: () => HTMLElement | null) {
+  const hadFocus = useRef(false);
+  const ref = useCallback<React.RefCallback<HTMLElement>>((element) => {
+    if (!element) return;
+    // Run while the element is still in the page, with any focus it has.
+    return () => {
+      hadFocus.current = element.contains(document.activeElement);
+    };
+  }, []);
+  // Hiding the route runs that too, though nothing has gone. So it is forgotten
+  // as the route is shown again.
+  useLayoutEffect(() => {
+    hadFocus.current = false;
+  }, []);
   useEffect(() => {
-    if (
-      wasShown.current &&
-      !isShown &&
-      // The person may have been elsewhere, as when another tab exports.
-      document.activeElement === document.body
-    ) {
-      find()?.focus({ preventScroll: true });
-    }
-    wasShown.current = isShown;
+    if (hadFocus.current) find()?.focus({ preventScroll: true });
+    hadFocus.current = false;
   });
+  return ref;
 }

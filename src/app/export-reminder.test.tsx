@@ -1,5 +1,6 @@
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { Activity } from "react";
 import { afterEach, expect, test, vi } from "vitest";
 
 import { expectNoAxeViolations } from "@/test/axe";
@@ -153,6 +154,41 @@ test.each([
     expect(document.activeElement).toBe(
       focused === "the reminder" ? glossariesHeading() : search,
     );
+  },
+);
+
+// Cache Components keeps a visited route mounted inside a hidden <Activity>.
+test.each([
+  { focused: "nowhere" },
+  // As when leaving by the browser's Back or Forward.
+  { focused: "in it" },
+])(
+  "a reminder that goes while home is hidden leaves focus alone, with focus $focused as home was left",
+  async ({ focused }) => {
+    await saveGlossary([{ term: "casa" }]);
+    const { HomeGlossaries } = await import("./home-glossaries");
+    const home = (mode: "visible" | "hidden") => (
+      <Activity mode={mode}>
+        <main>
+          <HomeGlossaries />
+        </main>
+      </Activity>
+    );
+    const page = render(home("visible"));
+    await findPlusButton();
+    const button = inReminder().getByRole("button", { name: "Export" });
+    if (focused === "in it") act(() => button.focus());
+
+    page.rerender(home("hidden"));
+    // A browser takes focus from what is hidden, which jsdom doesn't.
+    act(() => button.blur());
+    const { recordExport } = await import("@/lib/storage");
+    const { today } = await import("@/lib/calendar-date");
+    await act(() => recordExport(today()));
+    page.rerender(home("visible"));
+
+    await waitFor(() => expect(reminder()).toBeNull());
+    expect(document.activeElement).toBe(document.body);
   },
 );
 
