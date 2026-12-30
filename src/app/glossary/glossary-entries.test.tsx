@@ -45,7 +45,9 @@ beforeEach(() => {
 });
 
 /** Scrolls near the end of the list, which more cards then push away again. */
-function scrollNearBottom() {
+async function scrollNearBottom() {
+  // The cards are on screen a moment before their end is observed.
+  await waitFor(() => expect(endObservers.size).toBe(1));
   isEndNear = true;
   act(() => {
     endObservers.forEach((observer) => observer.report());
@@ -53,10 +55,13 @@ function scrollNearBottom() {
   });
 }
 
-async function createGlossary(entryCount: number) {
+async function createGlossary(
+  entryCount: number,
+  { name = "My glossary", termAt = numberedTerm } = {},
+) {
   const storage = await import("@/lib/storage");
   const created = await storage.createGlossary({
-    name: "My glossary",
+    name,
     firstLanguage: "it",
     destinationLanguage: "en",
   });
@@ -71,7 +76,7 @@ async function createGlossary(entryCount: number) {
 }
 
 /** "term 001", "term 002"… so that they sort as they count. */
-function termAt(position: number) {
+function numberedTerm(position: number) {
   return `term ${String(position).padStart(3, "0")}`;
 }
 
@@ -82,7 +87,7 @@ function terms() {
 }
 
 function firstTerms(count: number) {
-  return Array.from({ length: count }, (_, index) => termAt(index + 1));
+  return Array.from({ length: count }, (_, index) => numberedTerm(index + 1));
 }
 
 test("a large glossary shows 50 entries, and 50 more each time the person nears the bottom", async () => {
@@ -93,10 +98,10 @@ test("a large glossary shows 50 entries, and 50 more each time the person nears 
   await waitFor(() => expect(terms()).toEqual(firstTerms(50)));
   await expectNoAxeViolations();
 
-  scrollNearBottom();
+  await scrollNearBottom();
   expect(terms()).toEqual(firstTerms(100));
 
-  scrollNearBottom();
+  await scrollNearBottom();
   expect(terms()).toEqual(firstTerms(120));
 });
 
@@ -114,7 +119,7 @@ test("opening and closing a sheet keeps the entries already shown", async () => 
   const id = await createGlossary(120);
   await openRoute(`/glossary?id=${id}`);
   await screen.findByText("120 entries");
-  scrollNearBottom();
+  await scrollNearBottom();
   expect(terms()).toEqual(firstTerms(100));
 
   await user.click(screen.getByRole("button", { name: "New entry" }));
@@ -123,4 +128,22 @@ test("opening and closing a sheet keeps the entries already shown", async () => 
 
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   expect(terms()).toEqual(firstTerms(100));
+});
+
+test("a glossary lists only its own entries", async () => {
+  const verbs = await createGlossary(2, {
+    name: "Verbs",
+    termAt: (position) => `verb ${position}`,
+  });
+  const nouns = await createGlossary(1, {
+    name: "Nouns",
+    termAt: (position) => `noun ${position}`,
+  });
+
+  const page = await openRoute(`/glossary?id=${verbs}`);
+  await waitFor(() => expect(terms()).toEqual(["verb 1", "verb 2"]));
+  page.unmount();
+
+  await openRoute(`/glossary?id=${nouns}`);
+  await waitFor(() => expect(terms()).toEqual(["noun 1"]));
 });

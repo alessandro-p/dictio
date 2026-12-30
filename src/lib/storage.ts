@@ -292,13 +292,29 @@ function reportFailedRead(error: Error): never {
   throw new Dexie.DatabaseClosedError();
 }
 
+/**
+ * For values that break a rule none of their fields can show, as when they
+ * aren't an object. Without a message anywhere, a form would seem to do nothing.
+ */
+const noFieldAtFault = { ok: false, error: "storage-failed" } as const;
+
 /** Saves a new glossary from form values, checking every glossary rule. */
 export async function createGlossary(
   values: unknown,
 ): Promise<{ ok: true; id: string } | GlossaryFailure> {
   const parsed = newGlossarySchema.safeParse(values);
   if (!parsed.success) {
-    return { ok: false, error: "invalid", fields: fieldErrors(parsed.error) };
+    const { properties } = z.treeifyError(parsed.error);
+    if (!properties) return noFieldAtFault;
+    return {
+      ok: false,
+      error: "invalid",
+      fields: {
+        name: properties.name?.errors[0],
+        firstLanguage: properties.firstLanguage?.errors[0],
+        destinationLanguage: properties.destinationLanguage?.errors[0],
+      },
+    };
   }
 
   try {
@@ -368,16 +384,6 @@ export async function deleteGlossary(
   }
 }
 
-/** The first message for each field that breaks a rule. */
-function fieldErrors<Values>(error: z.ZodError<Values>): FieldErrors<Values> {
-  const fields: FieldErrors<Values> = {};
-  for (const { path, message } of error.issues) {
-    const field = path[0] as keyof Values;
-    fields[field] ??= message;
-  }
-  return fields;
-}
-
 /**
  * Adds an entry to a glossary from form values, checking every entry rule. The
  * first one asks the browser to keep dictio's data.
@@ -388,7 +394,16 @@ export async function saveEntry(
 ): Promise<{ ok: true } | EntryFailure> {
   const parsed = newEntrySchema.safeParse(values);
   if (!parsed.success) {
-    return { ok: false, error: "invalid", fields: fieldErrors(parsed.error) };
+    const { properties } = z.treeifyError(parsed.error);
+    if (!properties) return noFieldAtFault;
+    return {
+      ok: false,
+      error: "invalid",
+      fields: {
+        term: properties.term?.errors[0],
+        translation: properties.translation?.errors[0],
+      },
+    };
   }
 
   const { term, translation } = parsed.data;

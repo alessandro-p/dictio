@@ -14,8 +14,13 @@ import {
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import { glossaryFieldErrors } from "@/lib/glossary-field-errors";
-import { closeSheet, isSheetOpen } from "@/lib/sheet-url";
-import { renameGlossary, type Glossary } from "@/lib/storage";
+import { closeSheet } from "@/lib/sheet-url";
+import {
+  renameGlossary,
+  type Glossary,
+  type GlossaryFailure,
+} from "@/lib/storage";
+import { useSheetSave } from "@/lib/use-sheet-save";
 
 import { DeleteGlossary, type Deletion } from "./delete-glossary";
 
@@ -36,32 +41,16 @@ function RenameForm({ glossary }: { glossary: Glossary }) {
   // The field starts from the name the sheet opened with, and must not follow
   // it when the save lands: Base UI warns about a default that changes.
   const [initialName] = useState(glossary.name);
-  const [nameError, setNameError] = useState<string>();
-  const [saveFailed, setSaveFailed] = useState(false);
-  const [isSaving, setIsSaving] = useState(false);
-
-  async function handleSubmit(event: React.SubmitEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (isSaving) return;
-    const form = event.currentTarget;
-    const name = new FormData(form).get("name");
-    setIsSaving(true);
-    const result = await renameGlossary(glossary.id, name);
-    setIsSaving(false);
-    if (result.ok) {
-      // Closed meanwhile, the sheet that is open now is another one.
-      if (form.isConnected && isSheetOpen("glossary-settings")) closeSheet();
-      return;
-    }
-
-    setNameError(glossaryFieldErrors(result).name);
-    setSaveFailed(result.error === "storage-failed");
-  }
+  const { failure, handleSubmit } = useSheetSave<GlossaryFailure>({
+    sheet: "glossary-settings",
+    save: (values) => renameGlossary(glossary.id, values.get("name")),
+    onSaved: closeSheet,
+  });
 
   return (
     <form onSubmit={handleSubmit} noValidate>
       <FieldGroup>
-        <FormField label="Name" error={nameError}>
+        <FormField label="Name" error={glossaryFieldErrors(failure).name}>
           {(field) => (
             <Input
               name="name"
@@ -79,7 +68,7 @@ function RenameForm({ glossary }: { glossary: Glossary }) {
             created.
           </FieldDescription>
         </Field>
-        {saveFailed && <SaveFailedError />}
+        {failure?.error === "storage-failed" && <SaveFailedError />}
         <Button type="submit">Save</Button>
       </FieldGroup>
     </form>

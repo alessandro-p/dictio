@@ -249,6 +249,7 @@ test("home's read of the entries failing gets the same notice", async () => {
 test.each([
   { read: "glossary", store: () => IDBObjectStore, method: "get" as const },
   { read: "entry count", store: () => IDBIndex, method: "count" as const },
+  { read: "entries", store: () => IDBIndex, method: "getAll" as const },
 ])(
   "the glossary screen's read of the $read failing gets the same notice",
   async ({ store, method }) => {
