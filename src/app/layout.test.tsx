@@ -233,6 +233,63 @@ test("a read that fails after home has loaded gets the same notice", async () =>
   otherTab.close();
 });
 
+test("home's read of the entries failing gets the same notice", async () => {
+  await saveGlossary();
+  const read = vi
+    .spyOn(IDBIndex.prototype, "openKeyCursor")
+    .mockImplementation(failToRead);
+
+  await openDictio();
+
+  await expectBlockingNotice("dictio can't store data in this browser.");
+  expect(read).toHaveBeenCalled();
+  expectHomeStillLoading();
+});
+
+test.each([
+  { read: "glossary", store: () => IDBObjectStore, method: "get" as const },
+  { read: "entry count", store: () => IDBIndex, method: "count" as const },
+])(
+  "the glossary screen's read of the $read failing gets the same notice",
+  async ({ store, method }) => {
+    const id = await saveGlossary();
+    history.replaceState(null, "", `/glossary?id=${id}`);
+    const read = vi
+      .spyOn(store().prototype, method)
+      .mockImplementation(failToRead);
+    const { default: RootLayout } = await import("./layout");
+    const { GlossaryScreen } = await import("./glossary/glossary-screen");
+
+    render(
+      <RootLayout params={Promise.resolve({})}>
+        <main>
+          <GlossaryScreen />
+        </main>
+      </RootLayout>,
+      { container: document },
+    );
+
+    await expectBlockingNotice("dictio can't store data in this browser.");
+    expect(read).toHaveBeenCalled();
+  },
+);
+
+/** A glossary saved on an earlier visit. */
+async function saveGlossary() {
+  const { createGlossary } = await import("@/lib/storage");
+  const saved = await createGlossary({
+    name: "Trip to Rome",
+    firstLanguage: "it",
+    destinationLanguage: "en",
+  });
+  if (!saved.ok) throw new Error(saved.error);
+  return saved.id;
+}
+
+function failToRead(): never {
+  throw new DOMException("The read failed", "UnknownError");
+}
+
 test("a read that is only aborted doesn't block dictio", async () => {
   const read = vi
     .spyOn(IDBObjectStore.prototype, "getAll")
