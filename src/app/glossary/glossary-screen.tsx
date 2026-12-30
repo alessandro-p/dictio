@@ -15,7 +15,8 @@ import { GlossarySummary } from "@/components/glossary-summary";
 import { PlusButton } from "@/components/plus-button";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { openSheet } from "@/lib/sheet-url";
-import { useEntries, useGlossary } from "@/lib/storage";
+import { compareEntries, useEntries, useGlossary } from "@/lib/storage";
+import { useFocusAfterUndo } from "@/lib/undo";
 
 import { EditEntry } from "./edit-entry";
 import { GlossarySettings } from "./glossary-settings";
@@ -38,6 +39,19 @@ function StoredGlossary({ id }: { id: string }) {
   const [isDeleting, startDeleting] = useTransition();
   const glossary = useGlossary(id);
   const entries = useEntries(id);
+
+  // To the restored entry's card, or the one that took the deleted one's place.
+  useFocusAfterUndo(({ entry, isRestored }) => {
+    if (!entries || entry.glossaryId !== id) return plusRef.current;
+    const next = isRestored
+      ? entries.find((other) => other.id === entry.id)
+      : (entries.find((other) => compareEntries(other, entry) > 0) ??
+        entries.at(-1));
+    // Its card is about to come.
+    if (isRestored && !next) return null;
+    return (next && editButtons.current.get(next.id)) ?? plusRef.current;
+  });
+
   if (glossary === undefined || !entries) return <GlossarySkeleton />;
   if (glossary === null) {
     // Just deleted here, it needs no explaining on the way home.
@@ -81,7 +95,7 @@ function StoredGlossary({ id }: { id: string }) {
         // An entry further down the list than the cards go has no button yet.
         findOpener={(id) => editButtons.current.get(id) ?? plusRef.current}
       />
-      {glossary.entryCount === 0 ? (
+      {entries.length === 0 ? (
         <div className="flex flex-col gap-3 px-6 py-16 text-center">
           <p className="text-lg">No entries yet</p>
           <p className="text-muted-foreground">
@@ -129,6 +143,9 @@ function StoredGlossary({ id }: { id: string }) {
 }
 
 function MissingGlossary() {
+  const homeRef = useRef<HTMLAnchorElement>(null);
+  useFocusAfterUndo(() => homeRef.current);
+
   return (
     <div className="flex flex-col items-center gap-4 px-6 py-16 text-center">
       <h1 className="text-2xl">This glossary isn&apos;t here</h1>
@@ -136,7 +153,7 @@ function MissingGlossary() {
         Glossaries live only in the browser that created them. This one may have
         been deleted, or made in another browser.
       </p>
-      <Link href="/" className={buttonVariants()}>
+      <Link ref={homeRef} href="/" className={buttonVariants()}>
         Go to your glossaries
       </Link>
     </div>

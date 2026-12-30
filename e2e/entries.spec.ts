@@ -220,3 +220,79 @@ test("in its glossary, a term that exists leads to its edit form in one history 
   await page.goBack();
   await expect(page).toHaveURL("/");
 });
+
+test("the Undo bar stays while going home, and Undo gives focus back", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await createGlossary(page, "Trip to Rome");
+  await addEntry(page, "casa", "house");
+  const undo = page.getByRole("button", { name: "Undo" });
+  await page.getByRole("button", { name: "Delete casa" }).click();
+  await expect(page.getByText("No entries yet")).toBeVisible();
+  await expect(undo).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("button", { name: "Edit casa" })).toBeFocused();
+
+  await page.getByRole("button", { name: "Delete casa" }).click();
+  await page.getByRole("link", { name: "Back to your glossaries" }).click();
+  // By role, as the glossary's own count is still on the page, hidden.
+  const glossary = page.getByRole("listitem");
+  await expect(glossary.getByText("0 entries")).toBeVisible();
+  await undo.click();
+
+  await expect(glossary.getByText("1 entry")).toBeVisible();
+  await expect(undo).toBeHidden();
+  await expect(
+    page.getByRole("button", { name: "Add", exact: true }),
+  ).toBeFocused();
+});
+
+test("focus moving through the cards is never behind the Undo bar", async ({
+  page,
+}) => {
+  await openLargeGlossary(page, 40);
+  await page.getByRole("button", { name: "Delete term 001" }).click();
+  const bar = page.getByRole("region", { name: "Deleted entry" });
+  await expect(bar.getByRole("button", { name: "Undo" })).toBeFocused();
+  await page.getByRole("button", { name: "Edit term 002" }).focus();
+
+  for (let press = 0; press < 60; press++) {
+    await page.keyboard.press("Tab");
+    const focused = await page.locator(":focus").boundingBox();
+    const barBox = await bar.boundingBox();
+    expect(focused && barBox && focused.y + focused.height).toBeLessThan(
+      barBox?.y ?? 0,
+    );
+  }
+});
+
+test("dismissing the Undo bar keeps the scroll position", async ({ page }) => {
+  await openLargeGlossary(page, 40);
+  await page.getByRole("button", { name: "Delete term 002" }).click();
+  await expect(page.getByRole("button", { name: "Undo" })).toBeFocused();
+  await term(page, 35).scrollIntoViewIfNeeded();
+  const position = await scrollTop(page);
+  expect(position).toBeGreaterThan(1000);
+
+  await page.getByRole("button", { name: "Dismiss" }).click();
+
+  await expect(
+    page.getByRole("button", { name: "Edit term 003" }),
+  ).toBeFocused();
+  expect(await scrollTop(page)).toBe(position);
+});
+
+test("a double click on Delete deletes one entry", async ({ page }) => {
+  await openLargeGlossary(page, 3);
+
+  // The next card takes the place of the first between the two clicks.
+  await page
+    .getByRole("button", { name: "Delete term 001" })
+    .dblclick({ delay: 100 });
+
+  await expect(page.getByText("2 entries")).toBeVisible();
+  // Long enough for a second delete, if there were one.
+  await page.waitForTimeout(300);
+  await expect(page.getByText("2 entries")).toBeVisible();
+});

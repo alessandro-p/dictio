@@ -19,6 +19,7 @@ import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
 import { isGlossaryOnScreen } from "@/lib/glossary-url";
 import { deleteGlossary, type Glossary } from "@/lib/storage";
+import { withdrawUndo } from "@/lib/undo";
 
 /** A transition that lasts from confirming until home is on screen. */
 export type Deletion = {
@@ -54,6 +55,7 @@ function Confirmation({ glossary, isDeleting, startDeleting }: Props) {
     if (isDeleting) return;
     startDeleting(async () => {
       const result = await deleteGlossary(glossary.id);
+      if (result.ok) withdrawUndo(glossary.id);
       // React takes what follows an await out of the transition.
       startTransition(() => {
         setDeleteFailed(!result.ok);

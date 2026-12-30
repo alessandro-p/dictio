@@ -327,7 +327,12 @@ export function useGlossary(id: string): Glossary | null | undefined {
   return read?.id === id ? read.glossary : undefined;
 }
 
-/** A glossary's entries, alphabetical by term. Undefined while loading. */
+/** The order of a glossary's entries: alphabetical by term. */
+export function compareEntries(a: Entry, b: Entry) {
+  return alphabetical.compare(a.term, b.term);
+}
+
+/** A glossary's entries, in `compareEntries` order. Undefined while loading. */
 export function useEntries(glossaryId: string): Entry[] | undefined {
   const read = useLiveQuery(async () => {
     const db = await openDatabase();
@@ -335,7 +340,7 @@ export function useEntries(glossaryId: string): Entry[] | undefined {
       .where({ glossaryId })
       .toArray()
       .catch(reportFailedRead);
-    entries.sort((a, b) => alphabetical.compare(a.term, b.term));
+    entries.sort(compareEntries);
     return { glossaryId, entries };
   }, [glossaryId]);
 
@@ -540,6 +545,63 @@ export async function saveEntry(
   // Not waited for: Firefox asks the person, who may take their time.
   if (isFirst) void askToPersist();
   return { ok: true };
+}
+
+/**
+ * Deletes an entry and returns it as it was, for `restoreEntry`. Undefined if
+ * another tab had already deleted it.
+ */
+export async function deleteEntry(
+  id: string,
+): Promise<
+  | { ok: true; entry: Entry | undefined }
+  | { ok: false; error: "storage-failed" }
+> {
+  try {
+    const db = await openDatabase();
+    const entry = await db.transaction("rw", db.entries, async () => {
+      const stored = await db.entries.get(id);
+      await db.entries.delete(id);
+      return stored;
+    });
+    return { ok: true, entry };
+  } catch {
+    return { ok: false, error: "storage-failed" };
+  }
+}
+
+/** Why a deleted entry wasn't put back. */
+export type RestoreFailure =
+  "duplicate-term" | "missing-glossary" | "storage-failed";
+
+/**
+ * Puts a deleted entry back as it was, id included. Like a new entry, it needs
+ * its glossary, and a term that no other entry has taken meanwhile.
+ */
+export async function restoreEntry(
+  entry: Entry,
+): Promise<{ ok: true } | { ok: false; error: RestoreFailure }> {
+  const { glossaryId, term } = entry;
+  const termKey = caseKey(term);
+  try {
+    const db = await openDatabase();
+    const failure = await db.transaction(
+      "rw",
+      db.glossaries,
+      db.entries,
+      async () => {
+        if (!(await db.glossaries.get(glossaryId))) return "missing-glossary";
+        if (await db.entries.get({ glossaryId, termKey })) {
+          return "duplicate-term";
+        }
+        await db.entries.add({ ...entry, termKey });
+        return undefined;
+      },
+    );
+    return failure ? { ok: false, error: failure } : { ok: true };
+  } catch {
+    return { ok: false, error: "storage-failed" };
+  }
 }
 
 /** A list's own error, at its first item, or those of its items. */

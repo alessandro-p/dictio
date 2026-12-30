@@ -1,4 +1,10 @@
-import { devices, expect, test, type Page } from "@playwright/test";
+import {
+  devices,
+  expect,
+  test,
+  type Locator,
+  type Page,
+} from "@playwright/test";
 
 import { addEntry, openNewEntry, openNewEntryFromHome } from "./new-entry";
 import { createGlossary, openNewGlossary } from "./new-glossary";
@@ -8,7 +14,7 @@ test.use(devices["Pixel 7"]);
 /** Every button, field and link in part of the page that is under 44×44px. */
 async function smallTargets(
   page: Page,
-  within: "main" | "menu" | "dialog" | "alertdialog",
+  within: "main" | "menu" | "dialog" | "alertdialog" | "region",
 ) {
   const targets = page
     .getByRole(within)
@@ -83,6 +89,53 @@ test("everything to tap is at least 44px", async ({ page }) => {
   await page.getByRole("menuitem", { name: "New entry" }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
   expect(await smallTargets(page, "dialog")).toEqual([]);
+});
+
+/** Where something is on the screen. */
+async function edges(target: Locator) {
+  const box = await target.boundingBox();
+  if (!box) throw new Error("Not on the screen");
+  return { top: box.y, bottom: box.y + box.height };
+}
+
+test("the Undo bar, + and the last card don't cover each other", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await createGlossary(page, "Trip to Rome");
+  // Terms as long as they get, for the tallest bar.
+  const terms = ["a", "b", "c", "d", "e"].map((letter) => letter.repeat(200));
+  for (const term of terms) {
+    await addEntry(page, term, "translation");
+    await expect(page.getByRole("heading", { name: term })).toBeVisible();
+  }
+  const bar = page.getByRole("region", { name: "Deleted entry" });
+  const plus = page.getByRole("button", { name: "New entry" });
+
+  await page.getByRole("button", { name: /^Delete a/ }).click();
+  await expect(bar.getByRole("button", { name: "Undo" })).toBeFocused();
+  expect(await smallTargets(page, "region")).toEqual([]);
+
+  // It stays put while the list scrolls behind it.
+  for (const position of [0, 200, 10_000]) {
+    await page.evaluate((top) => window.scrollTo(0, top), position);
+    await expect(bar).toBeInViewport({ ratio: 1 });
+    expect((await edges(bar)).bottom).toBeLessThan((await edges(plus)).top);
+  }
+  // The end of the list scrolls clear of it.
+  const lastCard = page.getByRole("listitem").last();
+  expect((await edges(lastCard)).bottom).toBeLessThan((await edges(bar)).top);
+
+  // Its message about a failure makes it taller.
+  await addEntry(page, "a".repeat(200), "translation");
+  await expect(page.getByRole("heading", { name: /^a/ })).toBeVisible();
+  await bar.getByRole("button", { name: "Undo" }).click();
+  await expect(
+    bar.getByText("This term is already in the glossary."),
+  ).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, 10_000));
+  expect((await edges(bar)).bottom).toBeLessThan((await edges(plus)).top);
+  expect((await edges(lastCard)).bottom).toBeLessThan((await edges(bar)).top);
 });
 
 /** The fields of the open sheet, with the size of their text in pixels. */

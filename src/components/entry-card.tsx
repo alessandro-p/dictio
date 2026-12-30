@@ -1,4 +1,7 @@
-import { PencilIcon } from "lucide-react";
+"use client";
+
+import { PencilIcon, Trash2Icon } from "lucide-react";
+import { useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -9,9 +12,17 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { FieldError } from "@/components/ui/field";
 import { inLanguage } from "@/lib/languages";
 import { openEditSheet } from "@/lib/sheet-url";
-import type { Entry, Glossary } from "@/lib/storage";
+import { deleteEntry, type Entry, type Glossary } from "@/lib/storage";
+import { offerUndo } from "@/lib/undo";
+
+/**
+ * Narrow, to leave the term room on a phone. On getting focus they scroll to
+ * above the Undo bar at its tallest, rather than behind it.
+ */
+const ACTION_CLASS = "scroll-mb-48 px-2.5";
 
 /**
  * Everything about an entry, wherever entries are listed. Each text is as wide
@@ -28,6 +39,23 @@ export function EntryCard({
   /** The Edit button, which gets focus back once the edit form closes. */
   editRef?: React.Ref<HTMLButtonElement>;
 }) {
+  const [deleteFailed, setDeleteFailed] = useState(false);
+
+  async function handleDelete(event: React.MouseEvent) {
+    // The next card takes this one's place at once, so the second click of a
+    // double click would delete that one too, and leave only that one to undo.
+    if (event.detail > 1) return;
+    // Taken away first, so that a second failure is announced too.
+    setDeleteFailed(false);
+    const result = await deleteEntry(entry.id);
+    if (result.ok) {
+      // Another tab may have got there first. This copy is still good to undo.
+      offerUndo(result.entry ?? entry, glossary.firstLanguage);
+    } else {
+      setDeleteFailed(true);
+    }
+  }
+
   return (
     <Card>
       <CardHeader>
@@ -39,20 +67,34 @@ export function EntryCard({
             {entry.term}
           </h2>
         </CardTitle>
-        <CardAction>
+        <CardAction className="-my-2.5 -mr-2 flex">
           <Button
             ref={editRef}
             variant="ghost"
+            className={ACTION_CLASS}
             aria-label={`Edit ${entry.term}`}
-            className="-my-2.5 -mr-2"
             onClick={() => openEditSheet(entry.id)}
           >
             <PencilIcon />
             Edit
           </Button>
+          <Button
+            variant="ghost"
+            className={ACTION_CLASS}
+            aria-label={`Delete ${entry.term}`}
+            onClick={handleDelete}
+          >
+            <Trash2Icon />
+            Delete
+          </Button>
         </CardAction>
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
+        {deleteFailed && (
+          <FieldError>
+            Couldn&apos;t delete. Nothing has changed. Try again.
+          </FieldError>
+        )}
         <Part name="Translations" className="flex flex-col gap-1">
           {entry.translations.map((translation, index) => (
             <p
