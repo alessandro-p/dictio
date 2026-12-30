@@ -150,3 +150,23 @@ test("a glossary lists only its own entries", async () => {
   await openRoute(`/glossary?id=${nouns}`);
   await waitFor(() => expect(terms()).toEqual(["noun 1"]));
 });
+
+test("closing the edit form of an entry that has no card yet gives + focus", async () => {
+  const user = userEvent.setup();
+  const id = await createGlossary(60);
+  const { Dexie } = await import("dexie");
+  const otherTab = await new Dexie("dictio").open();
+  const entry = await otherTab
+    .table("entries")
+    .filter(({ term }) => term === numberedTerm(60))
+    .first();
+  otherTab.close();
+  await openRoute(`/glossary?id=${id}&sheet=edit&entry=${entry.id}`);
+  await screen.findByRole("dialog", { name: "Edit entry" });
+
+  await user.keyboard("{Escape}");
+
+  const plus = await screen.findByRole("button", { name: "New entry" });
+  await waitFor(() => expect(document.activeElement).toBe(plus));
+  expect(terms()).toEqual(firstTerms(50));
+});

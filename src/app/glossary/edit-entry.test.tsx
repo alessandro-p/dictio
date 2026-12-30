@@ -238,6 +238,27 @@ test("a new entry whose term exists is refused, with a link that edits the exist
   await screen.findByRole("dialog", { name: "Edit entry" });
 });
 
+test("from a sheet that a link opened, the existing entry's form closes without leaving the glossary", async () => {
+  const user = userEvent.setup();
+  const id = await createGlossary();
+  await addEntry(id, casa);
+  // Where the person was before they followed the link.
+  history.pushState(null, "", "/");
+  await openRoute(`/glossary?id=${id}&sheet=new-entry`);
+  await screen.findByRole("dialog", { name: "New entry" });
+  await fillEntry(user, casa);
+  await save(user);
+  await screen.findByRole("alert");
+  await followDuplicateLink(user);
+  const back = vi.spyOn(history, "back");
+
+  await user.keyboard("{Escape}");
+
+  await expectClosedSheet(() => editButton("casa"));
+  expect(url()).toBe(`/glossary?id=${id}`);
+  expect(back).not.toHaveBeenCalled();
+});
+
 test("an entry can't be renamed to another one's term, and the link edits that one", async () => {
   const user = userEvent.setup();
   const id = await createGlossary();

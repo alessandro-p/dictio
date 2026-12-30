@@ -161,6 +161,15 @@ test("a person on a keyboard keeps their place as a list changes", async () => {
   // Browsers take focus from a button with this attribute. jsdom doesn't.
   expect(moveUp.hasAttribute("disabled")).toBe(false);
 
+  // Moving down reorders the page around the button that was pressed.
+  const moveDown = screen.getByRole("button", { name: "Move tag 1 down" });
+  moveDown.focus();
+  await user.keyboard("{Enter}");
+  expect(document.activeElement).toBe(moveDown);
+  expect(moveDown.getAttribute("aria-label")).toBe("Move tag 2 down");
+  expect(moveDown.getAttribute("aria-disabled")).toBe("true");
+  expect(moveDown.hasAttribute("disabled")).toBe(false);
+
   screen.getByRole("button", { name: "Remove tag 1" }).focus();
   await user.keyboard("{Enter}");
   expect(document.activeElement).toBe(
