@@ -6,6 +6,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
+import { TINTS } from "@/lib/tints";
 import { contrast, mix, paint, parseColour, type Colour } from "@/test/colour";
 
 const TEXT = 4.5;
@@ -34,9 +35,7 @@ type Theme = keyof typeof THEMES;
 /** Where text and controls sit. */
 const PAGE = ["background", "card", "popover"];
 /** Glossary cards. */
-const TINTS = ["coral", "green", "blue", "violet", "amber", "pink"].map(
-  (tint) => `tint-${tint}`,
-);
+const TINT_SURFACES = TINTS.map((tint) => `tint-${tint}`);
 /** Fills that carry secondary text of their own. */
 const FILLS = ["muted", "secondary", "accent"];
 
@@ -143,7 +142,7 @@ describe.each(["light", "dark"] as const)("in the %s theme", (theme) => {
       ...pairs(
         theme,
         ["foreground", "muted-foreground", "destructive"],
-        [...PAGE, ...TINTS],
+        [...PAGE, ...TINT_SURFACES],
       ),
       ...pairs(theme, ["foreground", "muted-foreground"], FILLS),
       // Links in body text. Glossary cards have none.
@@ -159,7 +158,7 @@ describe.each(["light", "dark"] as const)("in the %s theme", (theme) => {
   test("text stands out from the see-through footer of a card or dialog", () => {
     expectContrast(
       TEXT,
-      [...PAGE, ...TINTS].flatMap((surface) => {
+      [...PAGE, ...TINT_SURFACES].flatMap((surface) => {
         const footer = paint(colour(theme, "muted/50"), colour(theme, surface));
         return ["foreground", "muted-foreground"].map((text) => ({
           name: `${text} on muted/50 on ${surface}`,
@@ -170,10 +169,10 @@ describe.each(["light", "dark"] as const)("in the %s theme", (theme) => {
   });
 
   test.each([
-    { variant: "default", surfaces: [...PAGE, ...TINTS] },
-    { variant: "outline", surfaces: [...PAGE, ...TINTS] },
-    { variant: "secondary", surfaces: [...PAGE, ...TINTS] },
-    { variant: "ghost", surfaces: [...PAGE, ...TINTS] },
+    { variant: "default", surfaces: [...PAGE, ...TINT_SURFACES] },
+    { variant: "outline", surfaces: [...PAGE, ...TINT_SURFACES] },
+    { variant: "secondary", surfaces: [...PAGE, ...TINT_SURFACES] },
+    { variant: "ghost", surfaces: [...PAGE, ...TINT_SURFACES] },
     // Glossary cards have neither: deleting a glossary is in its settings.
     { variant: "link", surfaces: PAGE },
     { variant: "destructive", surfaces: PAGE },
@@ -227,7 +226,7 @@ describe.each(["light", "dark"] as const)("in the %s theme", (theme) => {
             ring ?? "transparent",
             invalidRing ?? "transparent",
           ],
-          [...PAGE, ...TINTS],
+          [...PAGE, ...TINT_SURFACES],
         ),
       );
     },
@@ -316,7 +315,11 @@ describe.each(["light", "dark"] as const)("in the %s theme", (theme) => {
     const outline = /@apply [^;]*\boutline-([\w/-]+)/.exec(css)?.[1];
     expectContrast(
       CONTROL,
-      pairs(theme, [outline ?? "transparent"], [...PAGE, ...TINTS, ...FILLS]),
+      pairs(
+        theme,
+        [outline ?? "transparent"],
+        [...PAGE, ...TINT_SURFACES, ...FILLS],
+      ),
     );
   });
 });
