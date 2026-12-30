@@ -391,6 +391,9 @@ test.each([
     focus: async (user: UserEvent) => {
       await user.click(await searchField());
       await user.pointer({ keys: "[TouchA]", target: await picker("Tag") });
+      // A tap opens it only after 100 ms, even once a tag has been chosen by
+      // then. Nobody types and chooses that fast, but a test does.
+      await screen.findByRole("listbox");
     },
   },
   {
