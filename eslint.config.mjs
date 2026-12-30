@@ -1,6 +1,7 @@
 import { defineConfig, globalIgnores } from "eslint/config";
 import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
+import jsxA11y from "eslint-plugin-jsx-a11y";
 import vitest from "@vitest/eslint-plugin";
 
 const eslintConfig = defineConfig([
@@ -9,6 +10,21 @@ const eslintConfig = defineConfig([
   {
     rules: {
       "@typescript-eslint/no-non-null-assertion": "error",
+    },
+  },
+  {
+    // Rules only: eslint-config-next already registers the plugin.
+    files: ["**/*.{jsx,tsx}"],
+    rules: {
+      ...jsxA11y.flatConfigs.recommended.rules,
+      // A bare severity would inherit eslint-config-next's img-only options.
+      "jsx-a11y/alt-text": [
+        "error",
+        {
+          elements: ["img", "object", "area", 'input[type="image"]'],
+          img: ["Image"],
+        },
+      ],
     },
   },
   {
