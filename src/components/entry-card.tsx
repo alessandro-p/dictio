@@ -9,6 +9,7 @@ import {
   Card,
   CardAction,
   CardContent,
+  CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
@@ -31,11 +32,14 @@ const ACTION_CLASS = "scroll-mb-48 px-2.5";
 export function EntryCard({
   entry,
   glossary,
+  showsGlossary = false,
   editRef,
 }: {
   entry: Entry;
   /** The entry's own glossary, for its languages. */
   glossary: Glossary;
+  /** Names the glossary, where entries of others are listed too. */
+  showsGlossary?: boolean;
   /** The Edit button, which gets focus back once the edit form closes. */
   editRef?: React.Ref<HTMLButtonElement>;
 }) {
@@ -67,6 +71,13 @@ export function EntryCard({
             {entry.term}
           </h2>
         </CardTitle>
+        {showsGlossary && (
+          <CardDescription>
+            <Part name="Glossary" className="wrap-anywhere">
+              {glossary.name}
+            </Part>
+          </CardDescription>
+        )}
         <CardAction className="-my-2.5 -mr-2 flex">
           <Button
             ref={editRef}

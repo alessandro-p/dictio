@@ -1,5 +1,9 @@
+import { cn } from "cn";
+import { SearchIcon } from "lucide-react";
+import Link from "next/link";
 import { Suspense } from "react";
 
+import { buttonVariants } from "@/components/ui/button";
 import { Wordmark } from "@/components/wordmark";
 
 import { HomeGlossaries } from "./home-glossaries";
@@ -11,6 +15,17 @@ export default function Home() {
       <h1 className="text-4xl tracking-tight">
         <Wordmark />
       </h1>
+      {/* Looks like the field it leads to. */}
+      <Link
+        href="/search"
+        className={cn(
+          buttonVariants({ variant: "outline" }),
+          "justify-start border-input px-3 text-base font-normal text-muted-foreground",
+        )}
+      >
+        <SearchIcon />
+        Search every glossary
+      </Link>
       <Suspense fallback={<HomeSkeleton />}>
         <HomeGlossaries />
       </Suspense>

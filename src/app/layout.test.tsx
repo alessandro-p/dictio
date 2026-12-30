@@ -290,6 +290,31 @@ test.each([
   },
 );
 
+test.each(["glossaries", "entries"])(
+  "search's read of the %s failing gets the same notice",
+  async (table) => {
+    await saveGlossary();
+    const getAll = IDBObjectStore.prototype.getAll;
+    const read = vi
+      .spyOn(IDBObjectStore.prototype, "getAll")
+      .mockImplementation(function (this: IDBObjectStore, ...args) {
+        return this.name === table ? failToRead() : getAll.apply(this, args);
+      });
+    const { default: RootLayout } = await import("./layout");
+    const { default: SearchPage } = await import("./search/page");
+
+    render(
+      <RootLayout params={Promise.resolve({})}>
+        <SearchPage />
+      </RootLayout>,
+      { container: document },
+    );
+
+    await expectBlockingNotice("dictio can't store data in this browser.");
+    expect(read).toHaveBeenCalled();
+  },
+);
+
 /** A glossary saved on an earlier visit. */
 async function saveGlossary() {
   const { createGlossary } = await import("@/lib/storage");

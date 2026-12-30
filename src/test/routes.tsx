@@ -4,29 +4,30 @@ import { usePathname } from "@/test/navigation";
 
 /**
  * Opens dictio at a URL and follows its links between routes, showing each
- * route's client leaf, with the layout's Undo bar after it. The Server
- * Components around them are only a frame.
+ * route's page, with the layout's Undo bar after it.
  */
 export async function openRoute(url: string) {
   history.replaceState(null, "", url);
   // Imported here for the storage module of the current test.
-  const { HomeGlossaries } = await import("@/app/home-glossaries");
-  const { GlossaryScreen } = await import("@/app/glossary/glossary-screen");
+  const { default: Home } = await import("@/app/page");
+  const { default: GlossaryPage } = await import("@/app/glossary/page");
+  const { default: SearchPage } = await import("@/app/search/page");
   const { UndoBar } = await import("@/components/undo-bar");
 
-  function Routes() {
-    return (
-      <>
-        <main>
-          {usePathname() === "/glossary" ? (
-            <GlossaryScreen />
-          ) : (
-            <HomeGlossaries />
-          )}
-        </main>
-        <UndoBar />
-      </>
-    );
+  function Page() {
+    switch (usePathname()) {
+      case "/glossary":
+        return <GlossaryPage />;
+      case "/search":
+        return <SearchPage />;
+      default:
+        return <Home />;
+    }
   }
-  return render(<Routes />);
+  return render(
+    <>
+      <Page />
+      <UndoBar />
+    </>,
+  );
 }

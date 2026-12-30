@@ -1,0 +1,82 @@
+import { expect, test, type Page } from "@playwright/test";
+
+import { addEntry } from "./new-entry";
+import { createGlossary } from "./new-glossary";
+
+const searchLink = (page: Page) =>
+  page.getByRole("link", { name: "Search every glossary" });
+
+const searchField = (page: Page) =>
+  page.getByRole("searchbox", { name: "Search every glossary" });
+
+const prompt = (page: Page) => page.getByText("Find an entry by its term");
+
+async function createGlossaryWithEntry(page: Page) {
+  await page.goto("/");
+  await createGlossary(page, "Trip to Rome");
+  await addEntry(page, "caffè", "coffee");
+  await expect(page.getByRole("heading", { name: "caffè" })).toBeVisible();
+}
+
+test("search opens with its field focused, and the query never reaches a URL", async ({
+  page,
+}) => {
+  await createGlossaryWithEntry(page);
+  await searchLink(page).click();
+  await expect(searchField(page)).toBeFocused();
+  await expect(page).toHaveURL("/search");
+  const requested: string[] = [];
+  page.on("request", (request) => requested.push(request.url()));
+
+  await page.keyboard.type("caffe");
+
+  const edit = page.getByRole("button", { name: "Edit caffè" });
+  await edit.click();
+  const sheet = page.getByRole("dialog", { name: "Edit entry" });
+  await sheet.getByLabel("Note").fill("Strong");
+  await sheet.getByRole("button", { name: "Save" }).click();
+  await expect(sheet).toBeHidden();
+  await expect(page.getByRole("main").getByText("Strong")).toBeVisible();
+  await expect(edit).toBeFocused();
+  await expect(searchField(page)).toHaveValue("caffe");
+  await expect(page).toHaveURL("/search");
+  expect(requested.filter((url) => url.includes("caff"))).toEqual([]);
+
+  await page.getByRole("link", { name: "Back to your glossaries" }).click();
+  await searchLink(page).click();
+  await expect(searchField(page)).toBeFocused();
+});
+
+// Next.js keeps the screen mounted, hidden, once the person has left it.
+test("coming back finds the search as it was, and opening it anew starts afresh", async ({
+  page,
+}) => {
+  await createGlossaryWithEntry(page);
+  await searchLink(page).click();
+  await searchField(page).fill("coffee");
+  await expect(page.getByRole("button", { name: "Edit caffè" })).toBeVisible();
+  await page.getByRole("link", { name: "Back to your glossaries" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Your glossaries" }),
+  ).toBeVisible();
+
+  await page.goBack();
+  await expect(searchField(page)).toHaveValue("coffee");
+  await expect(page.getByRole("button", { name: "Edit caffè" })).toBeVisible();
+  await expect(searchField(page)).not.toBeFocused();
+
+  await page.goForward();
+  await searchLink(page).click();
+  await expect(searchField(page)).toBeFocused();
+  await expect(searchField(page)).toHaveValue("");
+  await expect(prompt(page)).toBeVisible();
+});
+
+test("a link straight to search opens it with its field focused", async ({
+  page,
+}) => {
+  await page.goto("/search");
+
+  await expect(prompt(page)).toBeVisible();
+  await expect(searchField(page)).toBeFocused();
+});

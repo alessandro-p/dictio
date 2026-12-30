@@ -8,13 +8,13 @@ import type { Entry, Glossary } from "@/lib/storage";
 
 /** The edit form of the entry the URL asks for, or a notice that it's missing. */
 export function EditEntry({
-  glossary,
   entries,
+  findGlossary,
   findOpener,
 }: {
-  glossary: Glossary;
-  /** All of the glossary's entries. */
+  /** Every entry that can be edited on this screen. */
   entries: Entry[];
+  findGlossary: (entry: Entry) => Glossary | undefined;
   /** Finds what gets focus once the form of the entry with this id closes. */
   findOpener: (entryId: string) => HTMLElement | null;
 }) {
@@ -22,7 +22,8 @@ export function EditEntry({
   if (entryId === undefined) return null;
 
   const entry = entries.find(({ id }) => id === entryId);
-  if (!entry) {
+  const glossary = entry && findGlossary(entry);
+  if (!glossary) {
     return (
       <Alert className="mt-4">
         <AlertTitle>This entry isn&apos;t here</AlertTitle>

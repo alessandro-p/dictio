@@ -1,12 +1,13 @@
 "use client";
 
-import { ChevronLeftIcon, EllipsisIcon } from "lucide-react";
+import { ChevronLeftIcon, EllipsisIcon, SearchIcon } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { use, useRef, useTransition } from "react";
 import { browser } from "react-dom";
 import { z } from "zod";
 
+import { EditEntry } from "@/components/edit-entry";
 import { EntryCard } from "@/components/entry-card";
 import { EntryForm } from "@/components/entry-form";
 import { EntryList } from "@/components/entry-list";
@@ -17,8 +18,8 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { openSheet } from "@/lib/sheet-url";
 import { compareEntries, useEntries, useGlossary } from "@/lib/storage";
 import { useFocusAfterUndo } from "@/lib/undo";
+import { useEditButtons } from "@/lib/use-edit-buttons";
 
-import { EditEntry } from "./edit-entry";
 import { GlossarySettings } from "./glossary-settings";
 import { GlossarySkeleton } from "./glossary-skeleton";
 
@@ -34,7 +35,7 @@ export function GlossaryScreen() {
 function StoredGlossary({ id }: { id: string }) {
   const settingsRef = useRef<HTMLButtonElement>(null);
   const plusRef = useRef<HTMLButtonElement>(null);
-  const editButtons = useRef(new Map<string, HTMLButtonElement>());
+  const editButtons = useEditButtons();
   // Held here because the settings go as soon as the glossary does.
   const [isDeleting, startDeleting] = useTransition();
   const glossary = useGlossary(id);
@@ -49,7 +50,7 @@ function StoredGlossary({ id }: { id: string }) {
         entries.at(-1));
     // Its card is about to come.
     if (isRestored && !next) return null;
-    return (next && editButtons.current.get(next.id)) ?? plusRef.current;
+    return (next && editButtons.find(next.id)) ?? plusRef.current;
   });
 
   if (glossary === undefined || !entries) return <GlossarySkeleton />;
@@ -75,12 +76,23 @@ function StoredGlossary({ id }: { id: string }) {
         <h1 className="min-w-0 py-1.5 text-2xl wrap-anywhere">
           {glossary.name}
         </h1>
+        <Link
+          href="/search"
+          aria-label="Search every glossary"
+          className={buttonVariants({
+            variant: "ghost",
+            size: "icon",
+            className: "ml-auto",
+          })}
+        >
+          <SearchIcon className="size-5" />
+        </Link>
         <Button
           ref={settingsRef}
           variant="ghost"
           size="icon"
           aria-label="Glossary settings"
-          className="-mr-2 ml-auto"
+          className="-mr-2"
           onClick={() => openSheet("glossary-settings")}
         >
           <EllipsisIcon className="size-5" />
@@ -90,10 +102,10 @@ function StoredGlossary({ id }: { id: string }) {
         <GlossarySummary glossary={glossary} />
       </p>
       <EditEntry
-        glossary={glossary}
         entries={entries}
+        findGlossary={() => glossary}
         // An entry further down the list than the cards go has no button yet.
-        findOpener={(id) => editButtons.current.get(id) ?? plusRef.current}
+        findOpener={(id) => editButtons.find(id) ?? plusRef.current}
       />
       {entries.length === 0 ? (
         <div className="flex flex-col gap-3 px-6 py-16 text-center">
@@ -109,11 +121,7 @@ function StoredGlossary({ id }: { id: string }) {
               <EntryCard
                 entry={entry}
                 glossary={glossary}
-                editRef={(button) => {
-                  if (!button) return;
-                  editButtons.current.set(entry.id, button);
-                  return () => void editButtons.current.delete(entry.id);
-                }}
+                editRef={editButtons.refFor(entry.id)}
               />
             )}
           </EntryList>
