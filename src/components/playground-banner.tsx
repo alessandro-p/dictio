@@ -1,8 +1,14 @@
+"use client";
+
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
 
+/** On every screen but training, which has nothing to distract from it. */
 export function PlaygroundBanner() {
+  if (usePathname() === "/train") return null;
+
   return (
     <Alert className="rounded-none border-x-0 border-t-0">
       <AlertDescription>

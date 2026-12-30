@@ -3,6 +3,7 @@
 import { PencilIcon, Trash2Icon } from "lucide-react";
 import { useState } from "react";
 
+import { EntryDetails, EntryPart } from "@/components/entry-details";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -27,8 +28,8 @@ import { offerUndo } from "@/lib/undo";
 const ACTION_CLASS = "scroll-mb-48 px-2.5";
 
 /**
- * Everything about an entry, wherever entries are listed. Each text is as wide
- * as it needs, so a right-to-left term stays next to its translations.
+ * Everything about an entry, wherever entries are listed. Its term is as wide
+ * as it needs, so a right-to-left one stays next to its translations.
  */
 export function EntryCard({
   entry,
@@ -77,9 +78,9 @@ export function EntryCard({
         </CardTitle>
         {showsGlossary && (
           <CardDescription>
-            <Part name="Glossary" className="wrap-anywhere">
+            <EntryPart name="Glossary" className="wrap-anywhere">
               {glossary.name}
-            </Part>
+            </EntryPart>
           </CardDescription>
         )}
         <CardAction className="-my-2.5 -mr-2 flex">
@@ -110,41 +111,9 @@ export function EntryCard({
             Couldn&apos;t delete. Nothing has changed. Try again.
           </FieldError>
         )}
-        <Part name="Translations" className="flex flex-col gap-1">
-          {entry.translations.map((translation, index) => (
-            <p
-              key={index}
-              {...inLanguage(glossary.destinationLanguage)}
-              className="w-fit text-base wrap-anywhere text-muted-foreground first:font-semibold first:text-card-foreground"
-            >
-              {translation}
-            </p>
-          ))}
-        </Part>
-        {entry.exampleSentences.length > 0 && (
-          <Part name="Example sentences" className="flex flex-col gap-1">
-            {entry.exampleSentences.map((sentence, index) => (
-              <p
-                key={index}
-                {...inLanguage(glossary.firstLanguage)}
-                className="w-fit wrap-anywhere whitespace-pre-line italic"
-              >
-                <Highlight isOn={matches?.exampleSentences[index]}>
-                  {sentence}
-                </Highlight>
-              </p>
-            ))}
-          </Part>
-        )}
-        {entry.note && (
-          <Part name="Note">
-            <p className="wrap-anywhere whitespace-pre-line text-muted-foreground">
-              <Highlight isOn={matches?.note}>{entry.note}</Highlight>
-            </p>
-          </Part>
-        )}
+        <EntryDetails entry={entry} glossary={glossary} matches={matches} />
         {entry.tags.length > 0 && (
-          <Part name="Tags" className="flex flex-wrap gap-1.5">
+          <EntryPart name="Tags" className="flex flex-wrap gap-1.5">
             {entry.tags.map((tag, index) => (
               <Badge
                 key={tag}
@@ -156,33 +125,9 @@ export function EntryCard({
                 {tag}
               </Badge>
             ))}
-          </Part>
+          </EntryPart>
         )}
       </CardContent>
     </Card>
   );
-}
-
-/** Has a text stand out as what a search matched. */
-function Highlight({
-  isOn = false,
-  children,
-}: {
-  isOn?: boolean | undefined;
-  children: string;
-}) {
-  if (!isOn) return children;
-  return (
-    <mark className="rounded-sm bg-accent box-decoration-clone px-1 py-0.5 text-accent-foreground">
-      {children}
-    </mark>
-  );
-}
-
-/** Looks tell the parts of an entry apart, and this name does on a screen reader. */
-function Part({
-  name,
-  ...props
-}: { name: string } & React.ComponentProps<"div">) {
-  return <div role="group" aria-label={name} {...props} />;
 }

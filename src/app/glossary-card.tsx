@@ -2,8 +2,10 @@ import { cn } from "cn";
 import Link from "next/link";
 
 import { GlossarySummary } from "@/components/glossary-summary";
+import { TrainButton } from "@/components/train-button";
 import {
   Card,
+  CardAction,
   CardDescription,
   CardHeader,
   CardTitle,
@@ -40,6 +42,11 @@ export function GlossaryCard({ glossary }: { glossary: Glossary }) {
         <CardDescription>
           <GlossarySummary glossary={glossary} />
         </CardDescription>
+        {/* Above the link, so that a tap on Train, even a disabled one, doesn't
+            open the glossary. */}
+        <CardAction className="relative self-center">
+          <TrainButton glossary={glossary} />
+        </CardAction>
       </CardHeader>
     </Card>
   );

@@ -128,8 +128,8 @@ test("an entry added from home goes into the chosen glossary", async () => {
   expect(
     screen.getAllByRole("listitem").map(({ textContent }) => textContent),
   ).toEqual([
-    "NounsItalian → English · 0 entries",
-    "VerbsItalian → English · 1 entry",
+    "NounsItalian → English · 0 entriesTrain",
+    "VerbsItalian → English · 1 entryTrain",
   ]);
   page.unmount();
   await openRoute(`/glossary?id=${verbs}`);

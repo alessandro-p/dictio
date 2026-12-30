@@ -121,6 +121,23 @@ test("the root layout shows a banner that can't be dismissed", async () => {
   await expectNoAxeViolations();
 });
 
+test("the root layout has no banner over training", async () => {
+  history.replaceState(null, "", "/train");
+  const { default: RootLayout } = await import("./layout");
+  const { default: TrainPage } = await import("./train/page");
+
+  render(
+    <RootLayout params={Promise.resolve({})}>
+      <TrainPage />
+    </RootLayout>,
+    { container: document },
+  );
+
+  await screen.findByRole("heading", { name: "This glossary isn't here" });
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(screen.queryByText(/Experimental playground/)).toBeNull();
+});
+
 test("a browser that can't store data gets a notice that blocks dictio", async () => {
   vi.spyOn(indexedDB, "open").mockImplementation(() => {
     throw new DOMException("Storage is blocked", "SecurityError");
