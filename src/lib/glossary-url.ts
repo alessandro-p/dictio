@@ -11,3 +11,10 @@ export function isGlossaryOnScreen(id: string) {
     pathname === "/glossary" && new URLSearchParams(search).get("id") === id
   );
 }
+
+/** Whether the screen the person is at can open this glossary's edit forms. */
+export function canEditOnScreen(glossaryId: string) {
+  return (
+    window.location.pathname === "/search" || isGlossaryOnScreen(glossaryId)
+  );
+}

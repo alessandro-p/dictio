@@ -1,57 +1,16 @@
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, expect, test, vi } from "vitest";
+import { beforeEach, expect, test } from "vitest";
 
 import { expectNoAxeViolations } from "@/test/axe";
+import {
+  fakeListEnd,
+  keepListEndNear,
+  scrollNearBottom,
+} from "@/test/list-end";
 import { openRoute } from "@/test/routes";
 
-const endObservers = new Set<FakeIntersectionObserver>();
-let isEndNear = false;
-
-/**
- * jsdom has no layout, and so no IntersectionObserver. This one reports whether
- * the end of the list is near on observing it, as browsers do, and then again
- * when a test scrolls.
- */
-class FakeIntersectionObserver {
-  constructor(private readonly callback: IntersectionObserverCallback) {}
-
-  observe() {
-    endObservers.add(this);
-    queueMicrotask(() => act(() => this.report()));
-  }
-
-  unobserve() {}
-
-  disconnect() {
-    endObservers.delete(this);
-  }
-
-  report() {
-    if (!endObservers.has(this)) return;
-    this.callback(
-      [{ isIntersecting: isEndNear } as IntersectionObserverEntry],
-      this as unknown as IntersectionObserver,
-    );
-  }
-}
-
-beforeEach(() => {
-  endObservers.clear();
-  isEndNear = false;
-  vi.stubGlobal("IntersectionObserver", FakeIntersectionObserver);
-});
-
-/** Scrolls near the end of the list, which more cards then push away again. */
-async function scrollNearBottom() {
-  // The cards are on screen a moment before their end is observed.
-  await waitFor(() => expect(endObservers.size).toBe(1));
-  isEndNear = true;
-  act(() => {
-    endObservers.forEach((observer) => observer.report());
-    isEndNear = false;
-  });
-}
+beforeEach(fakeListEnd);
 
 async function createGlossary(
   entryCount: number,
@@ -110,7 +69,7 @@ test("a large glossary shows 50 entries, and 50 more each time the person nears 
 
 test("entries keep coming while the bottom stays near, as on a tall screen", async () => {
   const id = await createGlossary(120);
-  isEndNear = true;
+  keepListEndNear();
 
   await openRoute(`/glossary?id=${id}`);
 

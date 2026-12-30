@@ -89,6 +89,12 @@ test("everything to tap is at least 44px", async ({ page }) => {
   await page.getByRole("menuitem", { name: "New entry" }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
   expect(await smallTargets(page, "dialog")).toEqual([]);
+  await page.getByRole("button", { name: "Close" }).click();
+
+  await page.getByRole("link", { name: "Search every glossary" }).click();
+  await page.getByRole("searchbox").fill("casa");
+  await expect(page.getByRole("button", { name: "Edit casa" })).toBeVisible();
+  expect(await smallTargets(page, "main")).toEqual([]);
 });
 
 /** Where something is on the screen. */
@@ -177,6 +183,9 @@ test("every field has text of at least 16px", async ({ page }) => {
     "Tag 1",
   ]);
   expect(newEntry.filter(({ size }) => size < 16)).toEqual([]);
+
+  await page.goto("/search");
+  await expect(page.getByRole("searchbox")).toHaveCSS("font-size", "16px");
 });
 
 test("a refused save brings its message into view", async ({ page }) => {

@@ -43,6 +43,8 @@ export function useSearchParams() {
 const router = {
   push: (url: string) => history.pushState(null, "", url),
   replace: (url: string) => history.replaceState(null, "", url),
+  // Tests leave a route by unmounting it, so none is ever shown again.
+  bfcacheId: "test",
 };
 
 export function useRouter() {

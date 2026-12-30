@@ -2,10 +2,11 @@ import "client-only";
 
 import { Dexie, type Table } from "dexie";
 import { useLiveQuery } from "dexie-react-hooks";
-import { useSyncExternalStore } from "react";
+import { useMemo, useSyncExternalStore } from "react";
 import { z } from "zod";
 
 import { LANGUAGES } from "@/lib/languages";
+import { searchEntries } from "@/lib/search";
 import { leastUsedTint, type Tint } from "@/lib/tints";
 
 const glossaryNameSchema = z
@@ -287,26 +288,28 @@ const alphabetical = new Intl.Collator("en");
 /** Every glossary, alphabetical by name. Undefined while loading. */
 export function useGlossaries(): Glossary[] | undefined {
   return useLiveQuery(async () => {
-    const db = await openDatabase();
-    // One read after the other. Started together, whichever fails second can
-    // hide why the first one did.
-    const glossaries = await db.glossaries.toArray().catch(reportFailedRead);
-    const entryGlossaryIds = await db.entries
-      .orderBy("glossaryId")
-      .keys()
-      .catch(reportFailedRead);
-
-    const entryCounts = new Map<unknown, number>();
-    for (const id of entryGlossaryIds) {
-      entryCounts.set(id, (entryCounts.get(id) ?? 0) + 1);
-    }
-    return glossaries
-      .map((glossary) => ({
-        ...glossary,
-        entryCount: entryCounts.get(glossary.id) ?? 0,
-      }))
-      .sort((a, b) => alphabetical.compare(a.name, b.name));
+    const glossaries = await readGlossaries(await openDatabase());
+    return glossaries.sort((a, b) => alphabetical.compare(a.name, b.name));
   });
+}
+
+async function readGlossaries(db: DictioDatabase): Promise<Glossary[]> {
+  // One read after the other. Started together, whichever fails second can
+  // hide why the first one did.
+  const glossaries = await db.glossaries.toArray().catch(reportFailedRead);
+  const entryGlossaryIds = await db.entries
+    .orderBy("glossaryId")
+    .keys()
+    .catch(reportFailedRead);
+
+  const entryCounts = new Map<unknown, number>();
+  for (const id of entryGlossaryIds) {
+    entryCounts.set(id, (entryCounts.get(id) ?? 0) + 1);
+  }
+  return glossaries.map((glossary) => ({
+    ...glossary,
+    entryCount: entryCounts.get(glossary.id) ?? 0,
+  }));
 }
 
 /** One glossary. Undefined while loading, null if this browser hasn't got it. */
@@ -346,6 +349,32 @@ export function useEntries(glossaryId: string): Entry[] | undefined {
 
   // As in useGlossary, the last glossary's entries may still be here.
   return read?.glossaryId === glossaryId ? read.entries : undefined;
+}
+
+export type Search = {
+  /** The entries that match the query, best match first. */
+  results: Entry[];
+  /** Every entry, in `compareEntries` order. */
+  entries: Entry[];
+  /** Every glossary, by id. */
+  glossaries: ReadonlyMap<string, Glossary>;
+};
+
+/** Searches the entries of every glossary. Undefined while loading. */
+export function useSearch(query: string): Search | undefined {
+  // Read once, not for each query: no index can find text inside a field.
+  const read = useLiveQuery(async () => {
+    const db = await openDatabase();
+    const glossaries = await readGlossaries(db);
+    const entries = await db.entries.toArray().catch(reportFailedRead);
+    entries.sort(compareEntries);
+    return { entries, glossaries: new Map(glossaries.map((g) => [g.id, g])) };
+  });
+
+  return useMemo(
+    () => read && { ...read, results: searchEntries(read.entries, query) },
+    [read, query],
+  );
 }
 
 /**

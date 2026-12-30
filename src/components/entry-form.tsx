@@ -10,7 +10,7 @@ import { FieldGroup } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { inLanguage } from "@/lib/languages";
-import { editEntryUrl, isGlossaryOnScreen } from "@/lib/glossary-url";
+import { editEntryUrl, canEditOnScreen } from "@/lib/glossary-url";
 import { closeSheet, switchToEditSheet, type SheetName } from "@/lib/sheet-url";
 import {
   saveEntry,
@@ -142,7 +142,7 @@ function DuplicateTerm({
         href={editEntryUrl(glossaryId, existingEntryId)}
         replace
         onNavigate={(event) => {
-          if (!isGlossaryOnScreen(glossaryId)) return;
+          if (!canEditOnScreen(glossaryId)) return;
           event.preventDefault();
           switchToEditSheet(existingEntryId);
         }}

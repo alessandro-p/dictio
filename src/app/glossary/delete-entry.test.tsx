@@ -5,42 +5,9 @@ import { expect, test, vi } from "vitest";
 
 import { expectNoAxeViolations } from "@/test/axe";
 import { keepDatabaseBusy } from "@/test/busy-database";
-import {
-  card,
-  field,
-  fillEntry,
-  press,
-  save,
-  terms,
-  type EntryValues,
-} from "@/test/entry-form";
+import { card, field, fillEntry, press, save, terms } from "@/test/entry-form";
 import { openRoute } from "@/test/routes";
-
-/** A glossary with these entries, saved on an earlier visit. */
-async function createGlossary(
-  entries: (EntryValues & { term: string })[],
-  name = "Trip to Rome",
-) {
-  const { createGlossary, saveEntry } = await import("@/lib/storage");
-  const created = await createGlossary({
-    name,
-    firstLanguage: "it",
-    destinationLanguage: "en",
-  });
-  if (!created.ok) throw new Error(created.error);
-  for (const values of entries) {
-    const saved = await saveEntry({
-      glossaryId: created.id,
-      translations: ["translation"],
-      exampleSentences: [],
-      note: "",
-      tags: [],
-      ...values,
-    });
-    if (!saved.ok) throw new Error(saved.error);
-  }
-  return created.id;
-}
+import { saveGlossary } from "@/test/saved-glossary";
 
 const casa = {
   term: "casa",
@@ -94,7 +61,7 @@ async function expectNoUndoBar() {
 
 test("Delete removes the entry at once, and Undo brings it back unchanged", async () => {
   const user = userEvent.setup();
-  const id = await createGlossary([casa, mela]);
+  const id = await saveGlossary([casa, mela]);
   await openRoute(`/glossary?id=${id}`);
   await screen.findByText("2 entries");
   const before = card("casa").getByRole("heading").closest("li")?.innerHTML;
@@ -125,7 +92,7 @@ test("Delete removes the entry at once, and Undo brings it back unchanged", asyn
 
 test("the bar stays until it is dismissed, on other screens too", async () => {
   const user = userEvent.setup();
-  const id = await createGlossary([casa, mela]);
+  const id = await saveGlossary([casa, mela]);
   await openRoute(`/glossary?id=${id}`);
   await deleteEntry(user, "casa");
 
@@ -146,7 +113,7 @@ test("the bar stays until it is dismissed, on other screens too", async () => {
 
 test("Undo works from home, where the count goes back up", async () => {
   const user = userEvent.setup();
-  const id = await createGlossary([casa, mela]);
+  const id = await saveGlossary([casa, mela]);
   await openRoute(`/glossary?id=${id}`);
   await deleteEntry(user, "casa");
   await user.click(
@@ -163,7 +130,7 @@ test("Undo works from home, where the count goes back up", async () => {
 
 test("deleting another entry replaces the bar, and Undo brings back only that one", async () => {
   const user = userEvent.setup();
-  const id = await createGlossary([casa, mela, zia]);
+  const id = await saveGlossary([casa, mela, zia]);
   await openRoute(`/glossary?id=${id}`);
   await deleteEntry(user, "casa");
 
@@ -177,7 +144,7 @@ test("deleting another entry replaces the bar, and Undo brings back only that on
 
 test("if the term was added again meanwhile, Undo changes nothing and says why", async () => {
   const user = userEvent.setup();
-  const id = await createGlossary([casa]);
+  const id = await saveGlossary([casa]);
   await openRoute(`/glossary?id=${id}`);
   await deleteEntry(user, "casa");
   await user.click(await button("New entry"));
@@ -211,8 +178,8 @@ test("if the term was added again meanwhile, Undo changes nothing and says why",
 
 test("if another tab deleted the glossary meanwhile, Undo brings nothing back", async () => {
   const user = userEvent.setup();
-  const id = await createGlossary([casa]);
-  await createGlossary([mela], "Verbs");
+  const id = await saveGlossary([casa]);
+  await saveGlossary([mela], "Verbs");
   await openRoute(`/glossary?id=${id}`);
   await deleteEntry(user, "casa");
   await inAnotherTab((otherTab) => otherTab.table("glossaries").delete(id));
@@ -238,7 +205,7 @@ test("if another tab deleted the glossary meanwhile, Undo brings nothing back", 
 
 test("deleting the entry's glossary takes the bar away", async () => {
   const user = userEvent.setup();
-  const id = await createGlossary([casa]);
+  const id = await saveGlossary([casa]);
   await openRoute(`/glossary?id=${id}`);
   await deleteEntry(user, "casa");
   await user.click(await button("Glossary settings"));
@@ -253,8 +220,8 @@ test("deleting the entry's glossary takes the bar away", async () => {
 
 test("deleting another glossary leaves the bar", async () => {
   const user = userEvent.setup();
-  const id = await createGlossary([casa]);
-  const other = await createGlossary([], "Verbs");
+  const id = await saveGlossary([casa]);
+  const other = await saveGlossary([], "Verbs");
   await openRoute(`/glossary?id=${id}`);
   await deleteEntry(user, "casa");
   act(() => history.pushState(null, "", `/glossary?id=${other}`));
@@ -273,7 +240,7 @@ test("deleting another glossary leaves the bar", async () => {
 
 test("an Undo that fails to save keeps the bar, and trying again works", async () => {
   const user = userEvent.setup();
-  const id = await createGlossary([casa, mela]);
+  const id = await saveGlossary([casa, mela]);
   await openRoute(`/glossary?id=${id}`);
   await deleteEntry(user, "casa");
   const add = failWrites("add");
@@ -294,7 +261,7 @@ test("an Undo that fails to save keeps the bar, and trying again works", async (
 
 test("a Delete that fails says so on the card, and leaves the bar as it was", async () => {
   const user = userEvent.setup();
-  const id = await createGlossary([casa, mela]);
+  const id = await saveGlossary([casa, mela]);
   await openRoute(`/glossary?id=${id}`);
   await deleteEntry(user, "casa");
   const remove = failWrites("delete");
@@ -314,7 +281,7 @@ test("a Delete that fails says so on the card, and leaves the bar as it was", as
 
 test("tapping Undo twice brings the entry back once, without a message", async () => {
   const user = userEvent.setup();
-  const id = await createGlossary([casa]);
+  const id = await saveGlossary([casa]);
   await openRoute(`/glossary?id=${id}`);
   await deleteEntry(user, "casa");
   const finishOtherWrite = await keepDatabaseBusy();
@@ -331,7 +298,7 @@ test("tapping Undo twice brings the entry back once, without a message", async (
 
 test("an Undo that finishes just after another entry was deleted leaves that one's bar", async () => {
   const user = userEvent.setup();
-  const id = await createGlossary([casa, mela]);
+  const id = await saveGlossary([casa, mela]);
   await openRoute(`/glossary?id=${id}`);
   await deleteEntry(user, "casa");
   const finishOtherWrite = await keepDatabaseBusy("entries");
@@ -347,7 +314,7 @@ test("an Undo that finishes just after another entry was deleted leaves that one
 
 test("Delete still offers Undo if another tab deleted the entry just before", async () => {
   const user = userEvent.setup();
-  const id = await createGlossary([casa]);
+  const id = await saveGlossary([casa]);
   await openRoute(`/glossary?id=${id}`);
   await button("Delete casa");
   const otherTab = await new Dexie("dictio").open();
@@ -370,7 +337,7 @@ test("Delete still offers Undo if another tab deleted the entry just before", as
 
 test("a sheet opened while Delete is under way keeps focus", async () => {
   const user = userEvent.setup();
-  const id = await createGlossary([casa, mela]);
+  const id = await saveGlossary([casa, mela]);
   await openRoute(`/glossary?id=${id}`);
   await button("Delete casa");
   const finishOtherWrite = await keepDatabaseBusy("entries");
@@ -387,7 +354,7 @@ test("a sheet opened while Delete is under way keeps focus", async () => {
 
 test("a sheet opened while Undo is under way keeps focus", async () => {
   const user = userEvent.setup();
-  const id = await createGlossary([casa, mela]);
+  const id = await saveGlossary([casa, mela]);
   await openRoute(`/glossary?id=${id}`);
   await deleteEntry(user, "casa");
   const finishOtherWrite = await keepDatabaseBusy();
@@ -406,7 +373,7 @@ test("a sheet opened while Undo is under way keeps focus", async () => {
 
 test("the whole of it works from the keyboard", async () => {
   const user = userEvent.setup();
-  const id = await createGlossary([casa, mela, zia]);
+  const id = await saveGlossary([casa, mela, zia]);
   await openRoute(`/glossary?id=${id}`);
   (await button("Edit mela")).focus();
   await user.tab();
@@ -437,7 +404,7 @@ test.each([
   "dismissing the bar after $why gives a neighbour focus",
   async ({ deleted, next }) => {
     const user = userEvent.setup();
-    const id = await createGlossary([casa, mela, zia]);
+    const id = await saveGlossary([casa, mela, zia]);
     await openRoute(`/glossary?id=${id}`);
     await deleteEntry(user, deleted);
 
@@ -449,7 +416,7 @@ test.each([
 
 test("the only entry's bar gives + focus when dismissed, and its card after Undo", async () => {
   const user = userEvent.setup();
-  const id = await createGlossary([casa]);
+  const id = await saveGlossary([casa]);
   await openRoute(`/glossary?id=${id}`);
   await deleteEntry(user, "casa");
   await screen.findByText("No entries yet");
