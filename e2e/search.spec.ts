@@ -111,3 +111,21 @@ test("leaving a picker with Tab closes its list and brings back the page", async
     page.getByRole("link", { name: "Back to your glossaries" }),
   ).toBeVisible();
 });
+
+// Chromium drops a selection that was pressed on, after the click.
+test("typing after a click on a picker that has focus replaces its choice", async ({
+  page,
+}) => {
+  await createGlossaryWithEntry(page);
+  await searchLink(page).click();
+  const glossary = filter(page, "Glossary");
+  await glossary.click();
+  await page.getByRole("option", { name: "Trip to Rome" }).click();
+  await expect(page.getByRole("listbox")).toBeHidden();
+  await expect(glossary).toBeFocused();
+
+  await glossary.click();
+  await page.keyboard.type("Ro");
+
+  await expect(glossary).toHaveValue("Ro");
+});

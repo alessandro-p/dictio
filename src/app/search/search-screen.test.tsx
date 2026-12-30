@@ -346,6 +346,91 @@ test("a tag is chosen, and cleared again, without a mouse", async () => {
   expect(terms()).toEqual([]);
 });
 
+/** Opens search on three entries and chooses the tag that two of them have. */
+async function chooseDrinks(user: UserEvent) {
+  await saveGlossary([caffe, the, { term: "zia", tags: ["family"] }]);
+  await openRoute("/search");
+  await choose(user, "Tag", "drinks");
+  await expectResults(["caffè", "tè"]);
+}
+
+test.each([
+  {
+    again: "after a click on the field, which has focus still",
+    focus: async (user: UserEvent) => user.click(await picker("Tag")),
+  },
+  {
+    again: "after a click on the field from elsewhere",
+    focus: async (user: UserEvent) => {
+      await user.click(await searchField());
+      await user.click(await picker("Tag"));
+    },
+  },
+  {
+    again: "after a tap on the field",
+    focus: async (user: UserEvent) => {
+      await user.click(await searchField());
+      await user.pointer({ keys: "[TouchA]", target: await picker("Tag") });
+    },
+  },
+  {
+    again: "after tabbing in",
+    focus: async (user: UserEvent) => {
+      await user.click(await searchField());
+      await user.tab();
+      await user.tab();
+    },
+  },
+])("typing over a chosen tag $again searches the tags", async ({ focus }) => {
+  const user = userEvent.setup();
+  await chooseDrinks(user);
+
+  await focus(user);
+  await user.keyboard("fam");
+
+  expect((await picker("Tag")).value).toBe("fam");
+  await waitFor(() => expect(options()).toEqual(["family"]));
+  await user.keyboard("{Enter}");
+  await expectResults(["zia"]);
+});
+
+test.each([
+  { typed: "dri", how: "part of its name" },
+  { typed: "drinks", how: "its whole name" },
+])(
+  "typing straight on after Enter chose a tag by $how searches the tags",
+  async ({ typed }) => {
+    const user = userEvent.setup();
+    await chooseDrinks(user);
+    await user.click(await picker("Tag"));
+    await user.keyboard(`${typed}{Enter}`);
+    expect((await picker("Tag")).value).toBe("drinks");
+
+    await user.keyboard("fam");
+
+    expect((await picker("Tag")).value).toBe("fam");
+    await waitFor(() => expect(options()).toEqual(["family"]));
+  },
+);
+
+test.each([
+  { leave: "{Escape}", how: "Escape" },
+  { leave: "{Tab}", how: "Tab" },
+  // The search typed is erased again, which isn't clearing the choice.
+  { leave: "{Backspace>3}{Tab}", how: "erasing what was typed, then Tab" },
+])("leaving a picker by $how keeps its choice", async ({ leave }) => {
+  const user = userEvent.setup();
+  await chooseDrinks(user);
+  await user.click(await picker("Tag"));
+  await user.keyboard("fam");
+
+  await user.keyboard(leave);
+
+  await waitFor(async () => expect((await picker("Tag")).value).toBe("drinks"));
+  expect(screen.queryByRole("listbox")).toBeNull();
+  expect(terms()).toEqual(["caffè", "tè"]);
+});
+
 const button = (name: string) => screen.findByRole("button", { name });
 
 /** No sheet is open, and focus is on what this finds. */
