@@ -148,7 +148,7 @@ function ItemButton({
       // An item that reaches the end of the list leaves its button disabled,
       // which mustn't cost the person their place.
       focusableWhenDisabled
-      className="data-disabled:opacity-50"
+      className="text-foreground data-disabled:opacity-50"
       {...props}
     />
   );

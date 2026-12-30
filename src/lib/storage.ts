@@ -146,15 +146,24 @@ type StoredEntry = Entry & {
   termKey: string;
 };
 
+/** Something dictio remembers that isn't a person's content. */
+type Setting = {
+  /** The glossary that the last new entry went to. */
+  key: "lastGlossaryId";
+  value: string;
+};
+
 class DictioDatabase extends Dexie {
   declare readonly glossaries: Table<StoredGlossary, string>;
   declare readonly entries: Table<StoredEntry, string>;
+  declare readonly settings: Table<Setting, Setting["key"]>;
 
   constructor() {
     super("dictio");
     this.version(1).stores({
       glossaries: "id, &nameKey",
       entries: "id, glossaryId, &[glossaryId+termKey]",
+      settings: "key",
     });
   }
 }
@@ -335,6 +344,20 @@ export function useEntries(glossaryId: string): Entry[] | undefined {
 }
 
 /**
+ * The glossary the last new entry went to, which may have been deleted since.
+ * Undefined while loading, null if there hasn't been an entry.
+ */
+export function useLastGlossaryId(): string | null | undefined {
+  return useLiveQuery(async () => {
+    const db = await openDatabase();
+    const setting = await db.settings
+      .get("lastGlossaryId")
+      .catch(reportFailedRead);
+    return setting?.value ?? null;
+  });
+}
+
+/**
  * A live query's rejection is thrown while rendering, which would replace the
  * whole layout, notice included. So a failed read becomes the database state,
  * and rejects with an error liveQuery ignores: the screen keeps what it showed.
@@ -476,6 +499,7 @@ export async function saveEntry(
       "rw",
       db.glossaries,
       db.entries,
+      db.settings,
       async () => {
         const { termKey } = entry;
         const existing = await db.entries.get({ glossaryId, termKey });
@@ -498,6 +522,7 @@ export async function saveEntry(
         }
         isFirst = (await db.entries.count()) === 0;
         await db.entries.add({ ...entry, id: crypto.randomUUID() });
+        await db.settings.put({ key: "lastGlossaryId", value: glossaryId });
         return undefined;
       },
     );

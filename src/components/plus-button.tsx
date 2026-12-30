@@ -11,9 +11,9 @@ import { Button } from "@/components/ui/button";
 export function PlusButton({
   label,
   ...props
-}: { label: string } & Pick<
+}: { label: string } & Omit<
   React.ComponentProps<typeof Button>,
-  "ref" | "onClick"
+  "size" | "className" | "children"
 >) {
   return (
     <Button

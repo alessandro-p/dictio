@@ -15,6 +15,7 @@ import { expectNoAxeViolations } from "@/test/axe";
 import {
   addGlossary,
   fillNewGlossary,
+  findPlusButton,
   glossaryNames,
   openNewGlossary,
   submitNewGlossary,
@@ -27,7 +28,7 @@ async function openHome() {
       <HomeGlossaries />
     </main>,
   );
-  await screen.findByRole("button", { name: "New glossary" });
+  await findPlusButton();
   await expectNoAxeViolations();
   return page;
 }

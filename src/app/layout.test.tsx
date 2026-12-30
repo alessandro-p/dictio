@@ -233,18 +233,32 @@ test("a read that fails after home has loaded gets the same notice", async () =>
   otherTab.close();
 });
 
-test("home's read of the entries failing gets the same notice", async () => {
-  await saveGlossary();
-  const read = vi
-    .spyOn(IDBIndex.prototype, "openKeyCursor")
-    .mockImplementation(failToRead);
+test.each([
+  {
+    read: "entries",
+    store: () => IDBIndex,
+    method: "openKeyCursor" as const,
+  },
+  {
+    read: "last glossary used",
+    store: () => IDBObjectStore,
+    method: "get" as const,
+  },
+])(
+  "home's read of the $read failing gets the same notice",
+  async ({ store, method }) => {
+    await saveGlossary();
+    const read = vi
+      .spyOn(store().prototype, method)
+      .mockImplementation(failToRead);
 
-  await openDictio();
+    await openDictio();
 
-  await expectBlockingNotice("dictio can't store data in this browser.");
-  expect(read).toHaveBeenCalled();
-  expectHomeStillLoading();
-});
+    await expectBlockingNotice("dictio can't store data in this browser.");
+    expect(read).toHaveBeenCalled();
+    expectHomeStillLoading();
+  },
+);
 
 test.each([
   { read: "glossary", store: () => IDBObjectStore, method: "get" as const },

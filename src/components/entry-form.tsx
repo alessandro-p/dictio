@@ -25,11 +25,16 @@ export function EntryForm({
   sheet,
   glossary,
   entry,
+  glossaryPicker,
 }: {
   /** The sheet the form is in. */
   sheet: SheetName;
-  glossary: Glossary;
+  /** The entry's glossary. Undefined until the person has chosen one. */
+  glossary: Glossary | undefined;
+  /** The entry to edit. */
   entry?: Entry;
+  /** Draws the field that chooses the glossary, where the screen doesn't say. */
+  glossaryPicker?: (error: string | undefined) => React.ReactNode;
 }) {
   // The fields start from the entry the form opened with, and must not follow
   // it when the save lands.
@@ -39,7 +44,7 @@ export function EntryForm({
     save: (values) =>
       saveEntry(
         {
-          glossaryId: glossary.id,
+          glossaryId: glossary?.id ?? "",
           term: values.get("term"),
           translations: values.getAll("translations"),
           exampleSentences: values.getAll("exampleSentences"),
@@ -51,10 +56,14 @@ export function EntryForm({
     onSaved: closeSheet,
   });
   const errors = failure?.error === "invalid" ? failure.fields : {};
+  const firstLanguage = glossary && inLanguage(glossary.firstLanguage);
+  const destinationLanguage =
+    glossary && inLanguage(glossary.destinationLanguage);
 
   return (
     <form onSubmit={handleSubmit} noValidate>
       <FieldGroup>
+        {glossaryPicker?.(errors.glossaryId)}
         <FormField
           label="Term"
           error={
@@ -70,7 +79,7 @@ export function EntryForm({
               name="term"
               defaultValue={initial?.term}
               autoComplete="off"
-              {...inLanguage(glossary.firstLanguage)}
+              {...firstLanguage}
               {...control}
             />
           )}
@@ -84,11 +93,7 @@ export function EntryForm({
           errors={errors.translations}
         >
           {(control) => (
-            <Input
-              autoComplete="off"
-              {...inLanguage(glossary.destinationLanguage)}
-              {...control}
-            />
+            <Input autoComplete="off" {...destinationLanguage} {...control} />
           )}
         </ListField>
         <ListField
@@ -98,9 +103,7 @@ export function EntryForm({
           initialTexts={initial?.exampleSentences ?? []}
           errors={errors.exampleSentences}
         >
-          {(control) => (
-            <Textarea {...inLanguage(glossary.firstLanguage)} {...control} />
-          )}
+          {(control) => <Textarea {...firstLanguage} {...control} />}
         </ListField>
         <FormField label="Note" error={errors.note}>
           {(control) => (

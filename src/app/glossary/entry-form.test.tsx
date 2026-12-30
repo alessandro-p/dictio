@@ -151,12 +151,15 @@ test("a person on a keyboard keeps their place as a list changes", async () => {
   await addItem(user, "Tag");
   expect(document.activeElement).toBe(field("Tag 2"));
 
-  // It is disabled once the item is first, and focus stays all the same.
+  // It does nothing once the item is first, and focus stays all the same.
   const moveUp = screen.getByRole("button", { name: "Move tag 2 up" });
   moveUp.focus();
   await user.keyboard("{Enter}");
   expect(document.activeElement).toBe(moveUp);
   expect(moveUp.getAttribute("aria-label")).toBe("Move tag 1 up");
+  expect(moveUp.getAttribute("aria-disabled")).toBe("true");
+  // Browsers take focus from a button with this attribute. jsdom doesn't.
+  expect(moveUp.hasAttribute("disabled")).toBe(false);
 
   screen.getByRole("button", { name: "Remove tag 1" }).focus();
   await user.keyboard("{Enter}");

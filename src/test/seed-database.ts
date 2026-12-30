@@ -28,6 +28,7 @@ export function createStores(database: IDBDatabase) {
   entries.createIndex("[glossaryId+termKey]", ["glossaryId", "termKey"], {
     unique: true,
   });
+  database.createObjectStore("settings", { keyPath: "key" });
   return { glossaries, entries };
 }
 

@@ -44,7 +44,7 @@ export function EntryCard({
             ref={editRef}
             variant="ghost"
             aria-label={`Edit ${entry.term}`}
-            className="-mt-2.5 -mr-2"
+            className="-my-2.5 -mr-2"
             onClick={() => openEditSheet(entry.id)}
           >
             <PencilIcon />

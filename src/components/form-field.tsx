@@ -30,7 +30,7 @@ export function FormField({
     <Field data-invalid={isInvalid}>
       <div className="flex items-center justify-between">
         <FieldLabel htmlFor={id}>{label}</FieldLabel>
-        <div className="flex">{actions}</div>
+        <div className="-mr-2 flex">{actions}</div>
       </div>
       {children({
         id,
