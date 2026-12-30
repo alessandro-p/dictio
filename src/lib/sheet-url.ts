@@ -13,6 +13,8 @@ const sheetNameSchema = z.enum([
 
 export type SheetName = z.infer<typeof sheetNameSchema>;
 
+const entryIdSchema = z.uuid();
+
 /** The sheet the URL asks for, if any. */
 export function useOpenSheet(): SheetName | undefined {
   return sheetNameSchema.safeParse(useSearchParams().get("sheet")).data;
@@ -20,11 +22,11 @@ export function useOpenSheet(): SheetName | undefined {
 
 /**
  * The entry whose edit form the URL asks for. Undefined when it asks for no
- * edit form, null when it doesn't say for which entry.
+ * edit form, null when it doesn't name an entry by an id.
  */
 export function useEditedEntryId(): string | null | undefined {
-  const params = useSearchParams();
-  return useOpenSheet() === "edit" ? params.get("entry") : undefined;
+  const id = entryIdSchema.safeParse(useSearchParams().get("entry"));
+  return useOpenSheet() === "edit" ? (id.data ?? null) : undefined;
 }
 
 /** Whether the URL asks for this sheet right now, for use in event handlers. */

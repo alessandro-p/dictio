@@ -343,6 +343,7 @@ test("a link to edit an entry that isn't here says so, and opens no form", async
   for (const entry of [
     "&entry=8c5b1b8e-6d0f-4a51-9d5e-0d9f1c0f7a11",
     `&entry=${inAnotherGlossary}`,
+    "&entry=not-an-id",
     "",
   ]) {
     const { unmount } = await openRoute(
