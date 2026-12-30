@@ -5,11 +5,18 @@ import { browser } from "react-dom";
 
 import { FormSheet } from "@/components/form-sheet";
 import { PlusButton } from "@/components/plus-button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { openSheet } from "@/lib/sheet-url";
-import { useGlossaries, type Glossary } from "@/lib/storage";
+import { useGlossaries, useLastGlossaryId, type Glossary } from "@/lib/storage";
 
 import { GlossaryCard } from "./glossary-card";
 import { HomeSkeleton } from "./home-skeleton";
+import { NewEntryForm } from "./new-entry-form";
 import { NewGlossaryForm } from "./new-glossary-form";
 
 export function HomeGlossaries() {
@@ -17,7 +24,8 @@ export function HomeGlossaries() {
 
   const plusRef = useRef<HTMLButtonElement>(null);
   const glossaries = useGlossaries();
-  if (!glossaries) return <HomeSkeleton />;
+  const lastGlossaryId = useLastGlossaryId();
+  if (!glossaries || lastGlossaryId === undefined) return <HomeSkeleton />;
 
   return (
     <div className="pb-20">
@@ -26,15 +34,60 @@ export function HomeGlossaries() {
       ) : (
         <GlossaryList glossaries={glossaries} />
       )}
-      <PlusButton
-        ref={plusRef}
-        label="New glossary"
-        onClick={() => openSheet("new-glossary")}
-      />
+      {glossaries.length === 0 ? (
+        <PlusButton
+          ref={plusRef}
+          label="New glossary"
+          onClick={() => openSheet("new-glossary")}
+        />
+      ) : (
+        <>
+          <AddMenu buttonRef={plusRef} />
+          <FormSheet name="new-entry" title="New entry" opener={plusRef}>
+            <NewEntryForm
+              glossaries={glossaries}
+              lastGlossaryId={lastGlossaryId}
+            />
+          </FormSheet>
+        </>
+      )}
       <FormSheet name="new-glossary" title="New glossary" opener={plusRef}>
         <NewGlossaryForm />
       </FormSheet>
     </div>
+  );
+}
+
+/** The + button, once there is a glossary for an entry to go into. */
+function AddMenu({
+  buttonRef,
+}: {
+  buttonRef: React.RefObject<HTMLButtonElement | null>;
+}) {
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={<PlusButton ref={buttonRef} label="Add" />}
+      />
+      {/* Keeps the menu inside the page's <main>, for people who go from one
+          landmark to the next. */}
+      <div ref={containerRef} />
+      <DropdownMenuContent
+        container={containerRef}
+        side="top"
+        align="center"
+        className="w-auto"
+      >
+        <DropdownMenuItem onClick={() => openSheet("new-entry")}>
+          New entry
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={() => openSheet("new-glossary")}>
+          New glossary
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 

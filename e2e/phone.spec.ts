@@ -1,6 +1,6 @@
 import { devices, expect, test, type Page } from "@playwright/test";
 
-import { addEntry, openNewEntry } from "./new-entry";
+import { addEntry, openNewEntry, openNewEntryFromHome } from "./new-entry";
 import { createGlossary, openNewGlossary } from "./new-glossary";
 
 test.use(devices["Pixel 7"]);
@@ -8,11 +8,11 @@ test.use(devices["Pixel 7"]);
 /** Every button, field and link in part of the page that is under 44×44px. */
 async function smallTargets(
   page: Page,
-  within: "main" | "dialog" | "alertdialog",
+  within: "main" | "menu" | "dialog" | "alertdialog",
 ) {
   const targets = page
     .getByRole(within)
-    .locator("button, input, select, textarea, a")
+    .locator("button, input, select, textarea, a, [role=menuitem]")
     .filter({ visible: true });
   await expect(targets).not.toHaveCount(0);
   return targets.evaluateAll((elements) =>
@@ -50,6 +50,14 @@ test("everything to tap is at least 44px", async ({ page }) => {
 
   const newEntry = await openNewEntry(page);
   await expect(newEntry).toBeVisible();
+  for (const item of ["translation", "example sentence", "tag"]) {
+    await newEntry.getByRole("button", { name: `Add ${item}` }).click();
+  }
+  expect(await smallTargets(page, "dialog")).toEqual([]);
+  await newEntry.getByLabel("Term", { exact: true }).fill("casa");
+  await newEntry.getByLabel("Translation 1", { exact: true }).fill("house");
+  await newEntry.getByRole("button", { name: "Save" }).click();
+  await expect(newEntry.getByRole("link")).toBeVisible();
   expect(await smallTargets(page, "dialog")).toEqual([]);
   await newEntry.getByRole("button", { name: "Close" }).click();
   await expect(newEntry).toBeHidden();
@@ -70,6 +78,93 @@ test("everything to tap is at least 44px", async ({ page }) => {
     page.getByRole("link", { name: "A", exact: true }),
   ).toBeVisible();
   expect(await smallTargets(page, "main")).toEqual([]);
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await expect.poll(() => smallTargets(page, "menu")).toEqual([]);
+  await page.getByRole("menuitem", { name: "New entry" }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  expect(await smallTargets(page, "dialog")).toEqual([]);
+});
+
+/** The fields of the open sheet, with the size of their text in pixels. */
+async function textSizes(page: Page) {
+  const fields = page
+    .getByRole("dialog")
+    .locator("input, select, textarea")
+    .filter({ visible: true });
+  return fields.evaluateAll((elements) =>
+    elements.map((element) => ({
+      field: (element as HTMLInputElement).labels?.[0]?.textContent,
+      size: parseFloat(getComputedStyle(element).fontSize),
+    })),
+  );
+}
+
+// iOS Safari zooms the page in when a field with smaller text gets focus.
+test("every field has text of at least 16px", async ({ page }) => {
+  await page.goto("/");
+  await expect(await openNewGlossary(page)).toBeVisible();
+  const newGlossary = await textSizes(page);
+  expect(newGlossary).toHaveLength(3);
+  expect(newGlossary.filter(({ size }) => size < 16)).toEqual([]);
+  await page.keyboard.press("Escape");
+
+  await createGlossary(page, "Trip to Rome");
+  await page.getByRole("link", { name: "Back to your glossaries" }).click();
+  const sheet = await openNewEntryFromHome(page);
+  for (const item of ["example sentence", "tag"]) {
+    await sheet.getByRole("button", { name: `Add ${item}` }).click();
+  }
+  const newEntry = await textSizes(page);
+  expect(newEntry.map(({ field }) => field)).toEqual([
+    "Glossary",
+    "Term",
+    "Translation 1",
+    "Example sentence 1",
+    "Note",
+    "Tag 1",
+  ]);
+  expect(newEntry.filter(({ size }) => size < 16)).toEqual([]);
+});
+
+test("a refused save brings its message into view", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await createGlossary(page, "Trip to Rome");
+  await addEntry(page, "casa", "house");
+  await expect(page.getByRole("heading", { name: "casa" })).toBeVisible();
+  const sheet = await openNewEntry(page);
+  for (const item of ["example sentence", "tag"]) {
+    await sheet.getByRole("button", { name: `Add ${item}` }).click();
+  }
+  const term = sheet.getByLabel("Term", { exact: true });
+  const save = sheet.getByRole("button", { name: "Save" });
+  await term.fill("casa");
+  await sheet.getByLabel("Translation 1", { exact: true }).fill("house");
+  await sheet
+    .getByLabel("Example sentence 1", { exact: true })
+    .fill("La casa è grande.");
+  await sheet.getByLabel("Tag 1", { exact: true }).fill("home");
+
+  await save.click();
+
+  await expect(term).toBeFocused();
+  await expect(
+    sheet.getByText("This term is already in the glossary."),
+  ).toBeInViewport({ ratio: 1 });
+
+  // A message that belongs to no field is at the other end of the form.
+  await page.evaluate(() => {
+    IDBObjectStore.prototype.add = () => {
+      throw new DOMException("The disk is full", "QuotaExceededError");
+    };
+  });
+  await sheet.getByLabel("Note").fill("A line\n".repeat(20));
+  await term.fill("mela");
+  await expect(save).not.toBeInViewport();
+
+  await term.press("Enter");
+
+  await expect(sheet.getByText("Couldn't save.")).toBeInViewport({ ratio: 1 });
 });
 
 test("the sheet sits on the bottom edge, across the screen", async ({

@@ -15,6 +15,7 @@ import { expectNoAxeViolations } from "@/test/axe";
 import {
   addGlossary,
   fillNewGlossary,
+  findPlusButton,
   glossaryNames,
   openNewGlossary,
   submitNewGlossary,
@@ -27,7 +28,7 @@ async function openHome() {
       <HomeGlossaries />
     </main>,
   );
-  await screen.findByRole("button", { name: "New glossary" });
+  await findPlusButton();
   await expectNoAxeViolations();
   return page;
 }
@@ -187,6 +188,7 @@ test("submitting an empty form asks for the name and both languages, and saves n
   await submitNewGlossary(user, {});
 
   expect(await describedBy("Name")).toBe("Enter a name.");
+  expect(document.activeElement).toBe(screen.getByLabelText("Name"));
   expect(await describedBy("First language")).toBe("Choose a first language.");
   expect(await describedBy("Destination language")).toBe(
     "Choose a destination language.",
@@ -247,6 +249,7 @@ test("a name already used is refused, ignoring case and surrounding spaces", asy
   expect(await describedBy("Name")).toBe(
     "You already have a glossary with this name.",
   );
+  expect(document.activeElement).toBe(screen.getByLabelText("Name"));
   await user.keyboard("{Escape}");
   await waitFor(() => expect(glossaryNames()).toEqual(["Trip to Rome"]));
 });
@@ -383,10 +386,19 @@ test("tapping Create glossary again while it saves creates one glossary", async 
     destination: "English",
   });
 
+  // Leaving for the glossary takes Next.js a moment, which this makes longer,
+  // so that what a second save would say has time to show.
+  const leave = vi.spyOn(history, "replaceState").mockImplementation(() => {});
+
   const create = screen.getByRole("button", { name: "Create glossary" });
   fireEvent.click(create);
   fireEvent.click(create);
+  await waitFor(() => expect(leave).toHaveBeenCalled());
+  await new Promise((resolve) => setTimeout(resolve, 100));
 
-  await waitFor(() => expect(glossaryNames()).toEqual(["Trip to Rome"]));
+  // A second save would find the name taken, by the first one.
   expect(screen.queryByRole("alert")).toBeNull();
+  leave.mockRestore();
+  await user.keyboard("{Escape}");
+  await waitFor(() => expect(glossaryNames()).toEqual(["Trip to Rome"]));
 });

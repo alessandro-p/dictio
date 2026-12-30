@@ -1,7 +1,6 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
 
 import { FormField, SaveFailedError } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
@@ -13,38 +12,21 @@ import {
 } from "@/components/ui/native-select";
 import { glossaryFieldErrors } from "@/lib/glossary-field-errors";
 import { LANGUAGES } from "@/lib/languages";
-import { isSheetOpen } from "@/lib/sheet-url";
-import { createGlossary, type GlossaryFieldErrors } from "@/lib/storage";
+import { createGlossary, type GlossaryFailure } from "@/lib/storage";
+import { useSheetSave } from "@/lib/use-sheet-save";
 
 export function NewGlossaryForm() {
   const router = useRouter();
-  const [errors, setErrors] = useState<GlossaryFieldErrors>({});
-  const [saveFailed, setSaveFailed] = useState(false);
-  const [isSaving, setIsSaving] = useState(false);
-
-  async function handleSubmit(event: React.SubmitEvent<HTMLFormElement>) {
-    event.preventDefault();
-    // A double tap would otherwise find its own first save as a duplicate.
-    if (isSaving) return;
-    const form = event.currentTarget;
-    const values = Object.fromEntries(new FormData(form));
-    setIsSaving(true);
-    const result = await createGlossary(values);
-    if (result.ok) {
-      // Takes the sheet's history entry, so Back from the glossary goes home.
-      // Only while this form's sheet is open: closed meanwhile, the entry is
-      // home's own, or another sheet's. The form leaves the page a moment after
-      // the URL changes, so both are asked.
-      if (form.isConnected && isSheetOpen("new-glossary")) {
-        router.replace(`/glossary?id=${result.id}`);
-      }
-      return;
-    }
-
-    setIsSaving(false);
-    setErrors(glossaryFieldErrors(result));
-    setSaveFailed(result.error === "storage-failed");
-  }
+  const { failure, handleSubmit } = useSheetSave<
+    GlossaryFailure,
+    { ok: true; id: string }
+  >({
+    sheet: "new-glossary",
+    save: (values) => createGlossary(Object.fromEntries(values)),
+    // Takes the sheet's history entry, so Back from the glossary goes home.
+    onSaved: ({ id }) => router.replace(`/glossary?id=${id}`),
+  });
+  const errors = glossaryFieldErrors(failure);
 
   return (
     <form onSubmit={handleSubmit} noValidate>
@@ -61,7 +43,7 @@ export function NewGlossaryForm() {
         >
           {(field) => <LanguagePicker name="destinationLanguage" {...field} />}
         </FormField>
-        {saveFailed && <SaveFailedError />}
+        {failure?.error === "storage-failed" && <SaveFailedError />}
         <Button type="submit">Create glossary</Button>
       </FieldGroup>
     </form>

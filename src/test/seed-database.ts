@@ -16,3 +16,32 @@ export function seedDatabase(
     };
   });
 }
+
+/** The stores of this code's own schema, empty. */
+export function createStores(database: IDBDatabase) {
+  const glossaries = database.createObjectStore("glossaries", {
+    keyPath: "id",
+  });
+  glossaries.createIndex("nameKey", "nameKey", { unique: true });
+  const entries = database.createObjectStore("entries", { keyPath: "id" });
+  entries.createIndex("glossaryId", "glossaryId");
+  entries.createIndex("[glossaryId+termKey]", ["glossaryId", "termKey"], {
+    unique: true,
+  });
+  database.createObjectStore("settings", { keyPath: "key" });
+  return { glossaries, entries };
+}
+
+/** An entry with only a term and a translation, as it is stored. */
+export function storedEntry(id: string, glossaryId: string, term: string) {
+  return {
+    id,
+    glossaryId,
+    term,
+    termKey: term,
+    translations: ["translation"],
+    exampleSentences: [],
+    note: "",
+    tags: [],
+  };
+}

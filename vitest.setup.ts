@@ -5,7 +5,11 @@ import { afterEach, vi } from "vitest";
 import { announceUrlChanges } from "@/test/navigation";
 
 vi.mock("next/navigation", () => import("@/test/navigation"));
+vi.mock("next/link", () => import("@/test/link"));
 announceUrlChanges();
+
+// jsdom has no layout, so it has nothing to scroll and leaves this out.
+Element.prototype.scrollIntoView = () => {};
 
 afterEach(async () => {
   cleanup();

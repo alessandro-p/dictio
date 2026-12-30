@@ -10,7 +10,7 @@ import { closeSheet, useOpenSheet, type SheetName } from "@/lib/sheet-url";
 
 /**
  * A form over the current screen, open while the URL has its `sheet`
- * parameter. Open it with `openSheet`.
+ * parameter. Open it with `openSheet` or `openEditSheet`.
  */
 export function FormSheet({
   name,
@@ -21,7 +21,7 @@ export function FormSheet({
   name: SheetName;
   title: string;
   /** Where focus goes on closing, even when a link or reload opened the sheet. */
-  opener: React.RefObject<HTMLElement | null>;
+  opener: React.RefObject<HTMLElement | null> | (() => HTMLElement | null);
   children: React.ReactNode;
 }) {
   // Not rendered when closed, which skips the closing animation. A save leaves

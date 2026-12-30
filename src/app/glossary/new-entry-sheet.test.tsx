@@ -4,6 +4,14 @@ import { afterEach, expect, test, vi } from "vitest";
 
 import { expectNoAxeViolations } from "@/test/axe";
 import { keepDatabaseBusy } from "@/test/busy-database";
+import {
+  errorAt,
+  field,
+  fillEntry,
+  save,
+  terms,
+  type EntryValues,
+} from "@/test/entry-form";
 import { openRoute } from "@/test/routes";
 
 async function createGlossary({
@@ -37,45 +45,12 @@ async function expectClosedSheet() {
   await waitFor(() => expect(document.activeElement).toBe(plus));
 }
 
-function field(label: "Term" | "Translation") {
-  return screen.getByLabelText<HTMLInputElement>(label);
-}
-
-/** Fills the open sheet, by pasting so that long text doesn't take long. */
-async function fillNewEntry(
-  user: UserEvent,
-  values: { term: string; translation: string },
-) {
-  for (const [label, value] of [
-    ["Term", values.term],
-    ["Translation", values.translation],
-  ] as const) {
-    await user.clear(field(label));
-    await user.click(field(label));
-    await user.paste(value);
-  }
-}
-
-function save(user: UserEvent) {
-  return user.click(screen.getByRole("button", { name: "Save" }));
-}
-
 /** Adds an entry from the glossary screen, as a person does. */
-async function addEntry(
-  user: UserEvent,
-  values: { term: string; translation: string },
-) {
+async function addEntry(user: UserEvent, values: EntryValues) {
   await openNewEntry(user);
-  await fillNewEntry(user, values);
+  await fillEntry(user, values);
   await save(user);
   await expectClosedSheet();
-}
-
-/** The terms of the cards on screen, in order. None while a sheet is open. */
-function terms() {
-  return screen
-    .queryAllByRole("listitem")
-    .map((card) => within(card).getByRole("heading").textContent);
 }
 
 test("+ opens New entry over the glossary, and saving shows the entry as a card", async () => {
@@ -92,7 +67,7 @@ test("+ opens New entry over the glossary, and saving shows the entry as a card"
   expect(sheet.contains(document.activeElement)).toBe(true);
   await expectNoAxeViolations();
 
-  await fillNewEntry(user, { term: "  casa ", translation: " house  " });
+  await fillEntry(user, { term: "  casa ", translations: [" house  "] });
   await save(user);
 
   const card = await screen.findByRole("listitem");
@@ -116,9 +91,12 @@ test("terms and translations are marked with their language and direction", asyn
 
   // While typing too, for the caret and the spelling checker.
   expect(languageOf(field("Term"))).toEqual({ lang: "ar", dir: "rtl" });
-  expect(languageOf(field("Translation"))).toEqual({ lang: "en", dir: "ltr" });
+  expect(languageOf(field("Translation 1"))).toEqual({
+    lang: "en",
+    dir: "ltr",
+  });
 
-  await fillNewEntry(user, { term: "بيت", translation: "house" });
+  await fillEntry(user, { term: "بيت", translations: ["house"] });
   await save(user);
 
   const term = await screen.findByRole("heading", { name: "بيت" });
@@ -140,12 +118,12 @@ test("entries are alphabetical by term, and counted on the glossary and on home"
   expect(await screen.findByText("No entries yet")).toBeTruthy();
   expect(screen.getByText(/Tap \+/)).toBeTruthy();
 
-  await addEntry(user, { term: "zucca", translation: "pumpkin" });
+  await addEntry(user, { term: "zucca", translations: ["pumpkin"] });
   expect(await screen.findByText("1 entry")).toBeTruthy();
   expect(screen.queryByText("No entries yet")).toBeNull();
-  await addEntry(user, { term: "Mela", translation: "apple" });
-  await addEntry(user, { term: "è", translation: "is" });
-  await addEntry(user, { term: "dove", translation: "where" });
+  await addEntry(user, { term: "Mela", translations: ["apple"] });
+  await addEntry(user, { term: "è", translations: ["is"] });
+  await addEntry(user, { term: "dove", translations: ["where"] });
 
   await waitFor(() => expect(terms()).toEqual(["dove", "è", "Mela", "zucca"]));
   expect(screen.getByText("4 entries")).toBeTruthy();
@@ -155,32 +133,25 @@ test("entries are alphabetical by term, and counted on the glossary and on home"
   expect(await screen.findByText("4 entries")).toBeTruthy();
 });
 
-/** The error a screen reader reads out with the field, if it's marked invalid. */
-function errorAt(label: "Term" | "Translation") {
-  if (field(label).getAttribute("aria-invalid") !== "true") return undefined;
-  const id = field(label).getAttribute("aria-describedby");
-  return id && document.getElementById(id)?.textContent;
-}
-
 test.each([
   {
     problem: "an empty term and translation",
-    values: { term: "", translation: "" },
+    values: { term: "", translations: [""] },
     errors: { term: "Enter a term.", translation: "Enter a translation." },
   },
   {
     problem: "a blank term",
-    values: { term: "   ", translation: "house" },
+    values: { term: "   ", translations: ["house"] },
     errors: { term: "Enter a term.", translation: undefined },
   },
   {
     problem: "a blank translation",
-    values: { term: "casa", translation: "   " },
+    values: { term: "casa", translations: ["   "] },
     errors: { term: undefined, translation: "Enter a translation." },
   },
   {
     problem: "a too long term",
-    values: { term: "a".repeat(201), translation: "house" },
+    values: { term: "a".repeat(201), translations: ["house"] },
     errors: {
       term: "The term is too long. Use 200 characters or fewer.",
       translation: undefined,
@@ -188,7 +159,7 @@ test.each([
   },
   {
     problem: "a too long translation",
-    values: { term: "casa", translation: "a".repeat(201) },
+    values: { term: "casa", translations: ["a".repeat(201)] },
     errors: {
       term: undefined,
       translation: "The translation is too long. Use 200 characters or fewer.",
@@ -201,14 +172,14 @@ test.each([
     const id = await createGlossary();
     await openRoute(`/glossary?id=${id}`);
     await openNewEntry(user);
-    await fillNewEntry(user, values);
+    await fillEntry(user, values);
 
     await save(user);
 
     await screen.findAllByRole("alert");
     expect({
       term: errorAt("Term"),
-      translation: errorAt("Translation"),
+      translation: errorAt("Translation 1"),
     }).toEqual(errors);
     expect(field("Term").value).toBe(values.term);
     await expectNoAxeViolations();
@@ -225,7 +196,7 @@ test("a term and a translation can be 200 characters long, not counting the spac
 
   await addEntry(user, {
     term: ` ${"a".repeat(200)} `,
-    translation: ` ${"b".repeat(200)} `,
+    translations: [` ${"b".repeat(200)} `],
   });
 
   await waitFor(() => expect(terms()).toEqual(["a".repeat(200)]));
@@ -253,7 +224,7 @@ test("a link to a glossary's New entry sheet opens it, and saving stays on the g
   await openRoute(`/glossary?id=${id}&sheet=new-entry`);
   await screen.findByRole("dialog", { name: "New entry" });
 
-  await fillNewEntry(user, { term: "casa", translation: "house" });
+  await fillEntry(user, { term: "casa", translations: ["house"] });
   await save(user);
 
   await expectClosedSheet();
@@ -265,9 +236,9 @@ test("a failed save keeps what was typed, and trying again saves it", async () =
   const user = userEvent.setup();
   const id = await createGlossary();
   await openRoute(`/glossary?id=${id}`);
-  await addEntry(user, { term: "casa", translation: "house" });
+  await addEntry(user, { term: "casa", translations: ["house"] });
   await openNewEntry(user);
-  await fillNewEntry(user, { term: "mela", translation: "apple" });
+  await fillEntry(user, { term: "mela", translations: ["apple"] });
   const add = vi
     .spyOn(IDBObjectStore.prototype, "add")
     .mockImplementation(() => {
@@ -281,7 +252,7 @@ test("a failed save keeps what was typed, and trying again saves it", async () =
   );
   expect(screen.getByRole("dialog", { name: "New entry" })).toBeTruthy();
   expect(field("Term").value).toBe("mela");
-  expect(field("Translation").value).toBe("apple");
+  expect(field("Translation 1").value).toBe("apple");
   await expectNoAxeViolations();
 
   add.mockRestore();
@@ -295,17 +266,23 @@ test("tapping Save again while it saves adds one entry", async () => {
   const id = await createGlossary();
   await openRoute(`/glossary?id=${id}`);
   await openNewEntry(user);
-  await fillNewEntry(user, { term: "casa", translation: "house" });
+  await fillEntry(user, { term: "casa", translations: ["house"] });
   const finishOtherWrite = await keepDatabaseBusy();
+  // Held back, so that what a second save would say has time to show.
+  const back = vi.spyOn(history, "back").mockImplementation(() => {});
 
   const saveButton = screen.getByRole("button", { name: "Save" });
   fireEvent.click(saveButton);
   fireEvent.click(saveButton);
   finishOtherWrite();
-
-  await expectClosedSheet();
-  // A second save would finish after the first one closed the sheet.
+  await waitFor(() => expect(back).toHaveBeenCalled());
   await new Promise((resolve) => setTimeout(resolve, 100));
+
+  // A second save would find the term taken, by the first one.
+  expect(screen.queryByRole("alert")).toBeNull();
+  back.mockRestore();
+  history.back();
+  await expectClosedSheet();
   expect(terms()).toEqual(["casa"]);
 });
 
@@ -314,7 +291,7 @@ test("tapping Save again while the sheet closes adds one entry", async () => {
   const id = await createGlossary();
   await openRoute(`/glossary?id=${id}`);
   await openNewEntry(user);
-  await fillNewEntry(user, { term: "casa", translation: "house" });
+  await fillEntry(user, { term: "casa", translations: ["house"] });
   // Going back takes a browser a moment, which this makes longer.
   const back = vi.spyOn(history, "back").mockImplementation(() => {});
 
@@ -322,6 +299,7 @@ test("tapping Save again while the sheet closes adds one entry", async () => {
   await waitFor(() => expect(back).toHaveBeenCalled());
   await save(user);
   await new Promise((resolve) => setTimeout(resolve, 100));
+  expect(screen.queryByRole("alert")).toBeNull();
   back.mockRestore();
   history.back();
 
@@ -334,7 +312,7 @@ test("a save that finishes after its sheet was closed leaves the next one open",
   const id = await createGlossary();
   await openRoute(`/glossary?id=${id}`);
   await openNewEntry(user);
-  await fillNewEntry(user, { term: "casa", translation: "house" });
+  await fillEntry(user, { term: "casa", translations: ["house"] });
   const finishOtherWrite = await keepDatabaseBusy();
 
   await save(user);
@@ -356,7 +334,7 @@ test("an entry isn't saved to a glossary deleted meanwhile", async () => {
   const id = await createGlossary();
   await openRoute(`/glossary?id=${id}`);
   await openNewEntry(user);
-  await fillNewEntry(user, { term: "casa", translation: "house" });
+  await fillEntry(user, { term: "casa", translations: ["house"] });
   const finishOtherWrite = await keepDatabaseBusy();
   const { deleteGlossary } = await import("@/lib/storage");
   const deleted = deleteGlossary(id);
@@ -410,7 +388,7 @@ test.each([
       .mockImplementation(() => {
         throw new DOMException("The disk is full", "QuotaExceededError");
       });
-    await fillNewEntry(user, { term: "casa", translation: "house" });
+    await fillEntry(user, { term: "casa", translations: ["house"] });
     await save(user);
     await screen.findByRole("alert");
     expect(asked).not.toHaveBeenCalled();
@@ -422,7 +400,7 @@ test.each([
     expect(screen.queryByRole("alert")).toBeNull();
     expect(asked).toHaveBeenCalledTimes(1);
 
-    await addEntry(user, { term: "mela", translation: "apple" });
+    await addEntry(user, { term: "mela", translations: ["apple"] });
     expect(asked).toHaveBeenCalledTimes(1);
   },
 );

@@ -3,9 +3,20 @@ import type { UserEvent } from "@testing-library/user-event";
 
 type FormValues = { name?: string; first?: string; destination?: string };
 
+/** Home's + button. Once there are glossaries, it opens a menu. */
+export function findPlusButton() {
+  return screen.findByRole("button", { name: /^(New glossary|Add)$/ });
+}
+
 /** Opens the New glossary sheet from home's + button. */
 export async function openNewGlossary(user: UserEvent) {
-  await user.click(await screen.findByRole("button", { name: "New glossary" }));
+  const plus = await findPlusButton();
+  await user.click(plus);
+  if (plus.getAttribute("aria-haspopup") === "menu") {
+    await user.click(
+      await screen.findByRole("menuitem", { name: "New glossary" }),
+    );
+  }
   return screen.findByRole("dialog", { name: "New glossary" });
 }
 

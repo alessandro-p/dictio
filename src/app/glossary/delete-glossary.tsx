@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
+import { isGlossaryOnScreen } from "@/lib/glossary-url";
 import { deleteGlossary, type Glossary } from "@/lib/storage";
 
 /** A transition that lasts from confirming until home is on screen. */
@@ -87,12 +88,5 @@ function Confirmation({ glossary, isDeleting, startDeleting }: Props) {
         </AlertDialogAction>
       </AlertDialogFooter>
     </>
-  );
-}
-
-function isGlossaryOnScreen(id: string) {
-  const { pathname, search } = window.location;
-  return (
-    pathname === "/glossary" && new URLSearchParams(search).get("id") === id
   );
 }

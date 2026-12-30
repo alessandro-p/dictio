@@ -61,44 +61,109 @@ type StoredGlossary = GlossaryRecord & {
   nameKey: string;
 };
 
-const newEntrySchema = z.object({
-  term: entryTextSchema("term"),
-  translation: entryTextSchema("translation"),
+/** The most translations an entry can have, and example sentences, and tags. */
+export const MAX_LIST_ITEMS = 10;
+
+const entrySchema = z.object({
+  glossaryId: z.string().min(1, "Choose a glossary."),
+  term: textSchema("term", 200).min(1, "Enter a term."),
+  translations: listSchema(
+    "translations",
+    textSchema("translation", 200),
+  ).refine(({ length }) => length > 0, "Enter a translation."),
+  exampleSentences: listSchema(
+    "example sentences",
+    textSchema("example sentence", 500),
+  ),
+  note: textSchema("note", 2000),
+  tags: listSchema(
+    "tags",
+    textSchema("tag", 40).refine(
+      (tag) => !tag.includes(","),
+      "A tag can't have commas.",
+    ),
+    withoutRepeats,
+  ),
 });
 
-function entryTextSchema(name: string) {
+function textSchema(name: string, max: number) {
+  const limit = max.toLocaleString("en");
   return z
     .string()
     .trim()
-    .min(1, `Enter a ${name}.`)
-    .max(200, `The ${name} is too long. Use 200 characters or fewer.`);
+    .max(max, `The ${name} is too long. Use ${limit} characters or fewer.`);
 }
 
-/** A message for each field that breaks a rule. */
-export type EntryFieldErrors = FieldErrors<z.infer<typeof newEntrySchema>>;
+/** A list without its blank items, which don't count towards its limit. */
+function listSchema(
+  name: string,
+  item: z.ZodType<string>,
+  tidy = (items: string[]) => items,
+) {
+  return z
+    .array(item)
+    .transform((items) => tidy(items.filter((text) => text !== "")))
+    .refine(
+      ({ length }) => length <= MAX_LIST_ITEMS,
+      `Use ${MAX_LIST_ITEMS} ${name} or fewer.`,
+    );
+}
+
+/** Of the texts that differ only in case, keeps the first. */
+function withoutRepeats(texts: string[]) {
+  const keys = texts.map(caseKey);
+  return texts.filter((text, index) => keys.indexOf(caseKey(text)) === index);
+}
+
+type EntryValues = z.infer<typeof entrySchema>;
+
+/**
+ * A message for each field that breaks a rule. A list has one for each of its
+ * items, by position, and one about the whole list is at its first item.
+ */
+export type EntryFieldErrors = {
+  [field in keyof EntryValues]?: EntryValues[field] extends string[]
+    ? (string | undefined)[] | undefined
+    : string | undefined;
+};
 
 /** Why an entry wasn't saved. */
 export type EntryFailure =
   | { ok: false; error: "invalid"; fields: EntryFieldErrors }
+  | {
+      ok: false;
+      error: "duplicate-term";
+      glossaryId: string;
+      existingEntryId: string;
+    }
   | { ok: false; error: "storage-failed" };
 
-export type Entry = {
-  id: string;
-  glossaryId: string;
-  term: string;
-  /** In the order the person chose, the first being the primary one. */
-  translations: string[];
+/** Its lists are in the order the person chose, the primary translation first. */
+export type Entry = EntryValues & { id: string };
+
+type StoredEntry = Entry & {
+  /** The normalised term, unique in its glossary through an index over both. */
+  termKey: string;
+};
+
+/** Something dictio remembers that isn't a person's content. */
+type Setting = {
+  /** The glossary that the last new entry went to. */
+  key: "lastGlossaryId";
+  value: string;
 };
 
 class DictioDatabase extends Dexie {
   declare readonly glossaries: Table<StoredGlossary, string>;
-  declare readonly entries: Table<Entry, string>;
+  declare readonly entries: Table<StoredEntry, string>;
+  declare readonly settings: Table<Setting, Setting["key"]>;
 
   constructor() {
     super("dictio");
     this.version(1).stores({
       glossaries: "id, &nameKey",
-      entries: "id, glossaryId",
+      entries: "id, glossaryId, &[glossaryId+termKey]",
+      settings: "key",
     });
   }
 }
@@ -279,6 +344,20 @@ export function useEntries(glossaryId: string): Entry[] | undefined {
 }
 
 /**
+ * The glossary the last new entry went to, which may have been deleted since.
+ * Undefined while loading, null if there hasn't been an entry.
+ */
+export function useLastGlossaryId(): string | null | undefined {
+  return useLiveQuery(async () => {
+    const db = await openDatabase();
+    const setting = await db.settings
+      .get("lastGlossaryId")
+      .catch(reportFailedRead);
+    return setting?.value ?? null;
+  });
+}
+
+/**
  * A live query's rejection is thrown while rendering, which would replace the
  * whole layout, notice included. So a failed read becomes the database state,
  * and rejects with an error liveQuery ignores: the screen keeps what it showed.
@@ -292,13 +371,29 @@ function reportFailedRead(error: Error): never {
   throw new Dexie.DatabaseClosedError();
 }
 
+/**
+ * For values that break a rule none of their fields can show, as when they
+ * aren't an object. Without a message anywhere, a form would seem to do nothing.
+ */
+const noFieldAtFault = { ok: false, error: "storage-failed" } as const;
+
 /** Saves a new glossary from form values, checking every glossary rule. */
 export async function createGlossary(
   values: unknown,
 ): Promise<{ ok: true; id: string } | GlossaryFailure> {
   const parsed = newGlossarySchema.safeParse(values);
   if (!parsed.success) {
-    return { ok: false, error: "invalid", fields: fieldErrors(parsed.error) };
+    const { properties } = z.treeifyError(parsed.error);
+    if (!properties) return noFieldAtFault;
+    return {
+      ok: false,
+      error: "invalid",
+      fields: {
+        name: properties.name?.errors[0],
+        firstLanguage: properties.firstLanguage?.errors[0],
+        destinationLanguage: properties.destinationLanguage?.errors[0],
+      },
+    };
   }
 
   try {
@@ -312,7 +407,7 @@ export async function createGlossary(
         id,
         ...parsed.data,
         tint: leastUsedTint(glossaries.map(({ tint }) => tint)),
-        nameKey: nameKey(parsed.data.name),
+        nameKey: caseKey(parsed.data.name),
       });
     });
     return { ok: true, id };
@@ -343,7 +438,7 @@ export async function renameGlossary(
       await db.glossaries.put({
         ...glossary,
         name: parsed.data,
-        nameKey: nameKey(parsed.data),
+        nameKey: caseKey(parsed.data),
       });
     });
     return { ok: true };
@@ -368,55 +463,92 @@ export async function deleteGlossary(
   }
 }
 
-/** The first message for each field that breaks a rule. */
-function fieldErrors<Values>(error: z.ZodError<Values>): FieldErrors<Values> {
-  const fields: FieldErrors<Values> = {};
-  for (const { path, message } of error.issues) {
-    const field = path[0] as keyof Values;
-    fields[field] ??= message;
-  }
-  return fields;
-}
-
 /**
- * Adds an entry to a glossary from form values, checking every entry rule. The
- * first one asks the browser to keep dictio's data.
+ * Saves form values as a new entry of a glossary, or as the entry with this
+ * id, checking every entry rule. The first new one asks the browser to keep
+ * dictio's data.
  */
 export async function saveEntry(
-  glossaryId: string,
   values: unknown,
+  entryId?: string,
 ): Promise<{ ok: true } | EntryFailure> {
-  const parsed = newEntrySchema.safeParse(values);
+  const parsed = entrySchema.safeParse(values);
   if (!parsed.success) {
-    return { ok: false, error: "invalid", fields: fieldErrors(parsed.error) };
+    const { properties } = z.treeifyError(parsed.error);
+    if (!properties) return noFieldAtFault;
+    return {
+      ok: false,
+      error: "invalid",
+      fields: {
+        glossaryId: properties.glossaryId?.errors[0],
+        term: properties.term?.errors[0],
+        translations: itemErrors(properties.translations),
+        exampleSentences: itemErrors(properties.exampleSentences),
+        note: properties.note?.errors[0],
+        tags: itemErrors(properties.tags),
+      },
+    };
   }
 
-  const { term, translation } = parsed.data;
+  const { glossaryId, term } = parsed.data;
+  const entry = { ...parsed.data, termKey: caseKey(term) };
   let isFirst = false;
   try {
-    // Inside the try: browsers only offer randomUUID over HTTPS or localhost.
-    const id = crypto.randomUUID();
     const db = await openDatabase();
-    await db.transaction("rw", db.glossaries, db.entries, async () => {
-      // Another tab may have deleted it, and nothing would show or delete the
-      // entry then.
-      if (!(await db.glossaries.get(glossaryId))) {
-        throw new Error("The entry's glossary is gone");
-      }
-      isFirst = (await db.entries.count()) === 0;
-      await db.entries.add({
-        id,
+    const sameTerm = await db.transaction(
+      "rw",
+      db.glossaries,
+      db.entries,
+      db.settings,
+      async () => {
+        const { termKey } = entry;
+        const existing = await db.entries.get({ glossaryId, termKey });
+        if (existing && existing.id !== entryId) return existing;
+
+        if (entryId !== undefined) {
+          // Deleted in another tab, it stays deleted.
+          const edited = await db.entries.get(entryId);
+          if (edited?.glossaryId !== glossaryId) {
+            throw new Error("The entry is gone from its glossary");
+          }
+          await db.entries.put({ ...entry, id: entryId });
+          return undefined;
+        }
+
+        // Another tab may have deleted it, and nothing would show or delete the
+        // entry then.
+        if (!(await db.glossaries.get(glossaryId))) {
+          throw new Error("The entry's glossary is gone");
+        }
+        isFirst = (await db.entries.count()) === 0;
+        await db.entries.add({ ...entry, id: crypto.randomUUID() });
+        await db.settings.put({ key: "lastGlossaryId", value: glossaryId });
+        return undefined;
+      },
+    );
+    if (sameTerm) {
+      return {
+        ok: false,
+        error: "duplicate-term",
         glossaryId,
-        term,
-        translations: [translation],
-      });
-    });
+        existingEntryId: sameTerm.id,
+      };
+    }
   } catch {
     return { ok: false, error: "storage-failed" };
   }
   // Not waited for: Firefox asks the person, who may take their time.
   if (isFirst) void askToPersist();
   return { ok: true };
+}
+
+/** A list's own error, at its first item, or those of its items. */
+function itemErrors(
+  list: { errors: string[]; items?: { errors: string[] }[] } | undefined,
+) {
+  return list?.errors[0]
+    ? [list.errors[0]]
+    : list?.items?.map(({ errors }) => errors[0]);
 }
 
 /** Asks the browser not to clear dictio's data when it runs out of space. */
@@ -428,8 +560,9 @@ async function askToPersist() {
   }
 }
 
-function nameKey(name: string) {
-  return name.toLowerCase();
+/** What texts that differ only in case have in common. */
+function caseKey(text: string) {
+  return text.toLowerCase();
 }
 
 /** The name's index is the only one a glossary can break. */
