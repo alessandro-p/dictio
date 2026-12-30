@@ -227,3 +227,30 @@ test("a failed export or dismissal says so, and the reminder stays", async () =>
   await press(user, "Dismiss for 30 days");
   await waitFor(() => expect(reminder()).toBeNull());
 });
+
+test("a failed export after a failed dismissal says that the export failed", async () => {
+  const user = userEvent.setup();
+  collectDownloads();
+  await saveGlossary([{ term: "casa" }]);
+  await openHome();
+  vi.spyOn(IDBObjectStore.prototype, "put").mockImplementation(() => {
+    throw new DOMException("The disk is full", "QuotaExceededError");
+  });
+  vi.spyOn(IDBIndex.prototype, "getAll").mockImplementation(() => {
+    throw new DOMException("The disk is broken", "UnknownError");
+  });
+  await press(user, "Dismiss for 30 days");
+  await waitFor(() =>
+    expect(inReminder().getByRole("alert").textContent).toBe(
+      "Couldn't dismiss this. Try again.",
+    ),
+  );
+
+  await press(user, "Export");
+
+  await waitFor(() =>
+    expect(inReminder().getByRole("alert").textContent).toBe(
+      "Couldn't export your data. Nothing was downloaded. Try again.",
+    ),
+  );
+});
