@@ -72,9 +72,9 @@ function StoredGlossary({ id }: { id: string }) {
       {/* The title goes below the buttons where larger text leaves it no room
           beside them. At the normal size, a phone 320px wide has these 18rem. */}
       <header className="@container">
-        <div className="flex items-start gap-1 @max-[18rem]:flex-wrap @max-[18rem]:justify-end @max-[18rem]:gap-x-0">
+        <div className="flex items-start gap-1 @max-2xs:flex-wrap @max-2xs:justify-end @max-2xs:gap-x-0">
           <BackLink />
-          <ScreenHeading className="min-w-0 flex-1 py-1.5 text-2xl wrap-anywhere md:py-1 md:text-3xl @max-[18rem]:order-last @max-[18rem]:basis-full">
+          <ScreenHeading className="min-w-0 flex-1 py-1.5 text-2xl wrap-anywhere md:py-1 md:text-3xl @max-2xs:order-last @max-2xs:basis-full">
             {glossary.name}
           </ScreenHeading>
           <Link

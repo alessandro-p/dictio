@@ -27,8 +27,7 @@ import { offerUndo } from "@/lib/undo";
  * above the Undo bar at its tallest, rather than behind it. Larger text, which
  * leaves the card less than 16rem, has the bar's buttons below its text.
  */
-const ACTION_CLASS =
-  "scroll-mb-48 px-2.5 @max-[16rem]/card-header:scroll-mb-60";
+const ACTION_CLASS = "scroll-mb-48 px-2.5 @max-3xs/card-header:scroll-mb-60";
 
 /**
  * Everything about an entry, wherever entries are listed. Its term is as wide
@@ -83,7 +82,7 @@ export function EntryCard({
             </EntryPart>
           </CardDescription>
         )}
-        <CardAction className="-my-2.5 -mr-2 flex flex-wrap @max-[16rem]/card-header:mt-0 @max-[16rem]/card-header:-ml-2.5">
+        <CardAction className="-my-2.5 -mr-2 flex flex-wrap @max-3xs/card-header:mt-0 @max-3xs/card-header:-ml-2.5">
           <Button
             ref={editRef}
             variant="ghost"
