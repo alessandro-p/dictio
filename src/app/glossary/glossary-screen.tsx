@@ -34,7 +34,8 @@ export function GlossaryScreen() {
 
   const id = useScreenGlossaryId("/glossary");
   if (id === undefined) return <MissingGlossary />;
-  // By id, for another glossary to start with nothing of the last one's.
+  // The key resets the state StoredGlossary holds itself, which would otherwise
+  // carry over to another glossary.
   return <StoredGlossary key={id} id={id} />;
 }
 
