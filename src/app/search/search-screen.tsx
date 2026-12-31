@@ -9,6 +9,7 @@ import { EditEntry } from "@/components/edit-entry";
 import { EntryCard } from "@/components/entry-card";
 import { EntryList } from "@/components/entry-list";
 import { entryCountText } from "@/components/glossary-summary";
+import { ScreenHeading } from "@/components/screen-heading";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { searchEntries } from "@/lib/search";
@@ -96,7 +97,7 @@ function OpenSearch() {
 
   return (
     <div className="pb-20 md:pb-0">
-      <h1 className="sr-only">{label}</h1>
+      <ScreenHeading className="sr-only">{label}</ScreenHeading>
       <search className="flex items-center gap-1">
         <BackLink />
         <Input

@@ -131,6 +131,9 @@ for (const [screen, viewport] of Object.entries(SCREENS)) {
         await page.waitForTimeout(300);
         await page.goBack();
 
+        await expect(
+          page.getByRole("heading", { level: 1, name: "Long", exact: true }),
+        ).toBeFocused();
         await expectSamePlace(page, place);
       });
     }

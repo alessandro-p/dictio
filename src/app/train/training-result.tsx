@@ -7,6 +7,7 @@ import { useEffect, useId, useRef } from "react";
 import { EditEntry } from "@/components/edit-entry";
 import { EntryCard } from "@/components/entry-card";
 import { EntryList } from "@/components/entry-list";
+import { ScreenHeading } from "@/components/screen-heading";
 import { Button, buttonVariants } from "@/components/ui/button";
 import type { Entry, Glossary } from "@/lib/storage";
 import { useCardFocusAfterUndo } from "@/lib/use-card-focus-after-undo";
@@ -56,9 +57,9 @@ export function TrainingResult({
 
   return (
     <div className="pb-20 md:pb-0">
-      <h1 id={scoreId} className="mt-6 text-center text-3xl">
+      <ScreenHeading id={scoreId} className="mt-6 text-center text-3xl">
         You knew {knownCount} of {answers.size}
-      </h1>
+      </ScreenHeading>
       <div className="mt-6 flex flex-col gap-3">
         {missed.length > 0 && (
           <Button

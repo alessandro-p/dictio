@@ -59,7 +59,8 @@ export function useNewEntryShortcut(
     focusedBefore.current = null;
     return element instanceof HTMLElement &&
       element.isConnected &&
-      element !== document.body
+      // Where moving to the screen left focus, not a place the person chose.
+      !element.matches("body, h1")
       ? element
       : buttonRef.current;
   };

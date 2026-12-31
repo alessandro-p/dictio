@@ -4,6 +4,7 @@ import { XIcon } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
+import { ScreenHeading } from "@/components/screen-heading";
 import { ScreenNotice } from "@/components/screen-notice";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { shuffle } from "@/lib/shuffle";
@@ -87,7 +88,9 @@ export function TrainingSession({
       </header>
       {isTraining ? (
         <>
-          <h1 className="sr-only">Training on {glossary.name}</h1>
+          <ScreenHeading className="sr-only">
+            Training on {glossary.name}
+          </ScreenHeading>
           <TrainingCard
             key={next.id}
             entry={next}

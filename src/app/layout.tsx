@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { Nunito } from "next/font/google";
+import { Suspense } from "react";
 import { DatabaseNotice } from "@/components/database-notice";
 import { PlaygroundBanner } from "@/components/playground-banner";
+import { ScreenMoves } from "@/components/screen-heading";
 import { SinglePress } from "@/components/single-press";
 import { ThemeSync } from "@/components/theme-sync";
 import { TopBar } from "@/components/top-bar";
@@ -15,7 +17,7 @@ const nunito = Nunito({
 });
 
 export const metadata: Metadata = {
-  title: "dictio",
+  title: { default: "dictio", template: "%s · dictio" },
   description: "dictio",
 };
 
@@ -33,6 +35,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="flex min-h-full flex-col">
         <PlaygroundBanner />
         <TopBar />
+        {/* The URL's parameters are only known in the browser. */}
+        <Suspense>
+          <ScreenMoves />
+        </Suspense>
         {children}
         <UndoBar />
         <DatabaseNotice />

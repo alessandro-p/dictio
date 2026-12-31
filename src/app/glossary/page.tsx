@@ -1,7 +1,10 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { GlossaryScreen } from "./glossary-screen";
 import { GlossarySkeleton } from "./glossary-skeleton";
+
+export const metadata: Metadata = { title: "Glossary" };
 
 export default function GlossaryPage() {
   return (
