@@ -162,6 +162,24 @@ test.each([
   },
 );
 
+// Opened by its URL, a form has nothing that had focus to go back to.
+test.each([
+  { button: "New glossary", sheet: "new-glossary" },
+  { button: "New entry", sheet: "new-entry" },
+])(
+  "on home with glossaries, closing the $button form leaves focus on its button",
+  async ({ button, sheet }) => {
+    const user = userEvent.setup();
+    await saveGlossary([]);
+    await openRoute(`/?sheet=${sheet}`);
+    await screen.findByRole("dialog", { name: button });
+
+    await user.keyboard("{Escape}");
+
+    await expectFocusOn(button);
+  },
+);
+
 test("a form keeps what was typed when the window gets narrow or wide", async () => {
   const user = userEvent.setup();
   await saveGlossary([]);
