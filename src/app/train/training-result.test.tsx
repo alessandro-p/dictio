@@ -1,6 +1,6 @@
 import { act, screen, waitFor } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
-import { beforeEach, expect, test } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
 
 import { expectNoAxeViolations } from "@/test/axe";
 import { card, field, fillEntry, press, save, terms } from "@/test/entry-form";
@@ -349,4 +349,38 @@ test("the missed entries load more cards near the bottom, as any list", async ()
   await scrollNearBottom();
 
   await waitFor(() => expect(terms()).toHaveLength(51));
+});
+
+// As when the list only changes after the form has closed.
+test("a card that moves past the loaded ones just after its edit form closed gives the retry its focus", async () => {
+  fakeListEnd();
+  const user = userEvent.setup();
+  const entries = Array.from({ length: 51 }, (_, index) => ({
+    term: `term ${String(index + 1).padStart(2, "0")}`,
+  }));
+  const glossaryId = await finishSession(
+    user,
+    entries,
+    entries.map(({ term }) => term),
+  );
+  await press(user, "Edit term 01");
+  await screen.findByRole("dialog", { name: "Edit entry" });
+  const id = new URLSearchParams(location.search).get("entry") ?? "";
+  await user.keyboard("{Escape}");
+  await expectFocusOn("Edit term 01");
+
+  vi.resetModules();
+  const otherTab = await import("@/lib/storage");
+  const zebra = {
+    term: "zebra",
+    translations: ["zebra"],
+    exampleSentences: [],
+    note: "",
+    tags: [],
+  };
+  await act(() => otherTab.saveEntry({ glossaryId, ...zebra }, id));
+
+  await waitFor(() => expect(terms()[0]).toBe("term 02"));
+  expect(terms()).not.toContain("zebra");
+  await expectFocusOn(RETRY);
 });

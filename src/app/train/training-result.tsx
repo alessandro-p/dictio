@@ -12,6 +12,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import type { Entry, Glossary } from "@/lib/storage";
 import { useCardFocusAfterUndo } from "@/lib/use-card-focus-after-undo";
 import { useEditButtons } from "@/lib/use-edit-buttons";
+import { useFocusAfterEdit } from "@/lib/use-focus-after-edit";
 import { useStartAtTop } from "@/lib/use-start-at-top";
 
 /** The score, and the missed entries to correct or to train on again. */
@@ -54,6 +55,11 @@ export function TrainingResult({
     findEditButton: editButtons.find,
     findFallback: findNextControl,
   });
+  // An entry that wasn't missed has no card here.
+  const findEditOpener = useFocusAfterEdit({
+    findEditButton: editButtons.find,
+    findFallback: findNextControl,
+  });
 
   return (
     <div className="pb-20 md:pb-0">
@@ -85,8 +91,7 @@ export function TrainingResult({
         findGlossary={({ glossaryId }) =>
           glossaryId === glossary.id ? glossary : undefined
         }
-        // An entry that wasn't missed has no card here.
-        findOpener={(id) => editButtons.find(id) ?? findNextControl()}
+        findOpener={findEditOpener}
       />
       {missed.length > 0 && (
         <section aria-labelledby={missedId} className="mt-8">
