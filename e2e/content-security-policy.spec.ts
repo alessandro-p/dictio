@@ -1,5 +1,8 @@
 import { expect, test } from "@playwright/test";
 
+import { addEntry } from "./new-entry";
+import { createGlossary } from "./new-glossary";
+
 const POLICY = [
   "default-src 'self'",
   "connect-src 'self'",
@@ -52,6 +55,60 @@ test("dictio works within the policy", async ({ page }) => {
     page.getByRole("heading", { name: "Welcome to dictio" }),
   ).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+// A violation needn't show or reach the console: a library may catch it.
+test("no page breaks the policy while it loads and is used", async ({
+  page,
+}) => {
+  const violations: string[] = [];
+  await page.exposeFunction("reportViolation", (violation: string) =>
+    violations.push(violation),
+  );
+  await page.addInitScript(() => {
+    document.addEventListener("securitypolicyviolation", (event) => {
+      const { reportViolation } = window as unknown as {
+        reportViolation: (violation: string) => void;
+      };
+      reportViolation(
+        `${location.pathname}: ${event.effectiveDirective} ${event.blockedURI}`,
+      );
+    });
+  });
+  // Loads each page itself: a library may try something once per load, so a
+  // page reached by a link could go without.
+  await page.goto("/");
+  await createGlossary(page, "Trip to Rome");
+  await addEntry(page, "casa", "house");
+  const term = page.getByRole("heading", { name: "casa" });
+  await expect(term).toBeVisible();
+  await page.reload();
+  await expect(term).toBeVisible();
+
+  await page.getByRole("link", { name: "Train Trip to Rome" }).click();
+  const reveal = page.getByRole("button", { name: "Show translations" });
+  await expect(reveal).toBeVisible();
+  await page.reload();
+  await reveal.click();
+  await page.getByRole("button", { name: "I knew it" }).click();
+  await expect(
+    page.getByRole("heading", { name: "You knew 1 of 1" }),
+  ).toBeVisible();
+
+  await page.goto("/search");
+  await page.getByRole("searchbox").fill("house");
+  await expect(page.getByRole("button", { name: "Edit casa" })).toBeVisible();
+
+  await page.goto("/settings");
+  await page.getByText("Dark", { exact: true }).click();
+  await expect(page.getByRole("radio", { name: "Dark" })).toBeChecked();
+
+  await page.goto("/");
+  await expect(
+    page.getByRole("link", { name: "Trip to Rome", exact: true }),
+  ).toBeVisible();
+
+  expect(violations).toEqual([]);
 });
 
 test("a request to another origin never leaves the browser", async ({
