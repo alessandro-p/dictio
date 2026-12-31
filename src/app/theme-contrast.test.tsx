@@ -82,7 +82,7 @@ type State =
  */
 function colourClass(
   className: string,
-  part: "bg" | "text" | "border" | "ring",
+  part: "bg" | "text" | "border" | "ring" | "outline",
   theme: Theme,
   state?: State,
 ) {
@@ -225,14 +225,21 @@ describe.each(["light", "dark"] as const)("in the %s theme", (theme) => {
     );
   });
 
-  test.each([
-    "default",
-    "outline",
-    "secondary",
-    "ghost",
-    "link",
-    "destructive",
-  ] as const)(
+  test("the focus ring of a default button stands out", () => {
+    // The gap between them is tested in e2e/focus-ring.spec.ts.
+    const ring = colourClass(
+      buttonVariants(),
+      "outline",
+      theme,
+      "focus-visible",
+    );
+    expectContrast(
+      CONTROL,
+      pairs(theme, [ring ?? "transparent"], [...PAGE, ...TINT_SURFACES]),
+    );
+  });
+
+  test.each(["outline", "secondary", "ghost", "link", "destructive"] as const)(
     "the focus border and ring of a %s button stand out",
     (variant) => {
       const className = buttonVariants({ variant });
