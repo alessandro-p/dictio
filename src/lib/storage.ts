@@ -1,14 +1,19 @@
 import "client-only";
 
-import { Dexie, type Table } from "dexie";
+import { Dexie, type Table, type Transaction } from "dexie";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useMemo, useSyncExternalStore } from "react";
 import { z } from "zod";
 
 import type { CalendarDate } from "@/lib/calendar-date";
 import { LANGUAGES } from "@/lib/languages";
+import {
+  MIGRATIONS,
+  type GlossaryData,
+  type Migration,
+} from "@/lib/migrations";
 import { searchEntries, type EntryMatches } from "@/lib/search";
-import { leastUsedTint, type Tint } from "@/lib/tints";
+import { leastUsedTint, TINTS, type Tint } from "@/lib/tints";
 
 const glossaryNameSchema = z
   .string()
@@ -181,6 +186,37 @@ class DictioDatabase extends Dexie {
       entries: "id, glossaryId, *tags, &[glossaryId+termKey]",
       settings: "key",
     });
+    // Each takes the next database version. Once a change to the schema alone,
+    // such as a new index, has taken one too, those after it come one later.
+    MIGRATIONS.forEach((migration, index) => {
+      this.version(index + 2).upgrade((upgrade) =>
+        migrateStoredData(upgrade, migration),
+      );
+    });
+  }
+}
+
+/** Has stored data go through a migration, or stay as it is if any of it fails. */
+async function migrateStoredData(upgrade: Transaction, migration: Migration) {
+  const glossaryTable = upgrade.table("glossaries");
+  const entryTable = upgrade.table("entries");
+  const stored: GlossaryData[] = [];
+  for (const glossary of await glossaryTable.toArray()) {
+    const entries = await entryTable
+      .where({ glossaryId: glossary.id })
+      .toArray();
+    stored.push({ ...glossary, entries });
+  }
+
+  const migrated = migration(stored);
+  // Emptied first, as one entry's new term can be another's old one.
+  await glossaryTable.clear();
+  await entryTable.clear();
+  for (const { entries, ...glossary } of migrated) {
+    await glossaryTable.add({ ...glossary, nameKey: caseKey(glossary.name) });
+    await entryTable.bulkAdd(
+      entries.map((entry) => ({ ...entry, termKey: caseKey(entry.term) })),
+    );
   }
 }
 
@@ -780,18 +816,37 @@ export async function restoreEntry(
 }
 
 /** The version of the data, as stored and as exported. */
-const DATA_VERSION = 1;
+const DATA_VERSION = MIGRATIONS.length + 1;
 
 /**
  * An exported file. Its records are those that are stored, without what only
  * this database needs: their ids and index keys.
  */
 type ExportFile = {
-  version: typeof DATA_VERSION;
-  glossaries: (Omit<GlossaryRecord, "id"> & {
-    entries: Omit<Entry, "id" | "glossaryId">[];
-  })[];
+  version: number;
+  glossaries: FileGlossary[];
 };
+
+/** A glossary with its entries, as a file has it. */
+export type FileGlossary = Omit<GlossaryRecord, "id"> & {
+  entries: Omit<Entry, "id" | "glossaryId">[];
+};
+
+/** The glossaries of a file, under every rule that saving them one by one has. */
+const fileGlossariesSchema: z.ZodType<FileGlossary[]> = z
+  .array(
+    newGlossarySchema.safeExtend({
+      tint: z.enum(TINTS),
+      entries: z
+        .array(entrySchema.omit({ glossaryId: true }))
+        .refine((entries) => areUnique(entries.map(({ term }) => term))),
+    }),
+  )
+  .refine((glossaries) => areUnique(glossaries.map(({ name }) => name)));
+
+function areUnique(texts: string[]) {
+  return new Set(texts.map(caseKey)).size === texts.length;
+}
 
 /**
  * Every glossary with its entries, as the text of a file. The same data always
@@ -835,6 +890,106 @@ export async function buildExport(): Promise<
   } catch {
     return { ok: false, error: "storage-failed" };
   }
+}
+
+/** What files of every data version have, and those of other apps don't. */
+const anyFileSchema = z.object({
+  version: z.int().min(1),
+  glossaries: z.array(z.unknown()),
+});
+
+/** What a migration can count on. */
+const migratableSchema: z.ZodType<GlossaryData[]> = z.array(
+  z.looseObject({
+    name: z.string(),
+    entries: z.array(z.looseObject({ term: z.string() })),
+  }),
+);
+
+/**
+ * Why a file can't be imported:
+ *
+ * - `not-dictio`: it isn't a dictio file, or is too damaged to tell.
+ * - `newer`: this code is older than the dictio that exported it.
+ * - `invalid`: something in it breaks a rule that glossaries or entries have.
+ */
+export type FileFailure = "not-dictio" | "newer" | "invalid";
+
+/**
+ * Reads the text of an exported file, also one from an older dictio, and checks
+ * all of it. Changes nothing: that is for `replaceAll`.
+ */
+export function parseFile(
+  text: string,
+):
+  { ok: true; glossaries: FileGlossary[] } | { ok: false; error: FileFailure } {
+  let json: unknown;
+  try {
+    json = JSON.parse(text);
+  } catch {
+    return { ok: false, error: "not-dictio" };
+  }
+  const file = anyFileSchema.safeParse(json);
+  if (!file.success) return { ok: false, error: "not-dictio" };
+  const { version, glossaries } = file.data;
+  if (version > DATA_VERSION) return { ok: false, error: "newer" };
+
+  try {
+    const migrated = MIGRATIONS.slice(version - 1).reduce(
+      (data, migration) => migration(data),
+      migratableSchema.parse(glossaries),
+    );
+    return { ok: true, glossaries: fileGlossariesSchema.parse(migrated) };
+  } catch {
+    // A migration can fail too, on a field that isn't what it should be.
+    return { ok: false, error: "invalid" };
+  }
+}
+
+/**
+ * Replaces every glossary and entry with those of a file, or nothing if any of
+ * it fails. They get new ids. Settings are kept. The first entries ask the
+ * browser to keep dictio's data, as a first new entry does.
+ */
+export async function replaceAll(
+  glossaries: FileGlossary[],
+): Promise<{ ok: true } | { ok: false; error: "storage-failed" }> {
+  let areFirst = false;
+  try {
+    const db = await openDatabase();
+    const records = toRecords(glossaries);
+    await db.transaction("rw", db.glossaries, db.entries, async () => {
+      areFirst = records.entries.length > 0 && (await db.entries.count()) === 0;
+      await db.glossaries.clear();
+      await db.entries.clear();
+      await db.glossaries.bulkAdd(records.glossaries);
+      await db.entries.bulkAdd(records.entries);
+    });
+  } catch {
+    return { ok: false, error: "storage-failed" };
+  }
+  // Not waited for, as in saveEntry.
+  if (areFirst) void askToPersist();
+  return { ok: true };
+}
+
+/** The records that these glossaries and their entries are stored as. */
+function toRecords(fileGlossaries: FileGlossary[]) {
+  const glossaries: StoredGlossary[] = [];
+  const entries: StoredEntry[] = [];
+  for (const { entries: fileEntries, ...glossary } of fileGlossaries) {
+    const id = crypto.randomUUID();
+    glossaries.push({ ...glossary, id, nameKey: caseKey(glossary.name) });
+    for (const entry of fileEntries) {
+      entries.push({
+        ...entry,
+        id: crypto.randomUUID(),
+        glossaryId: id,
+        termKey: caseKey(entry.term),
+      });
+    }
+  }
+  return { glossaries, entries };
 }
 
 /** Records the day of an export, once its file has been downloaded. */
