@@ -17,7 +17,9 @@ export function PlaygroundBanner() {
         lost.{" "}
         <SettingsSectionLink
           sectionId={ABOUT_YOUR_DATA_ID}
-          className="font-medium text-foreground"
+          // Its ::after makes it 44px tall to tap without moving the lines. An
+          // outline would go around that too, through the line above.
+          className="relative inline-block rounded-xs font-medium text-foreground outline-hidden after:absolute after:inset-x-0 after:-inset-y-3.5 focus-visible:ring-2 focus-visible:ring-ring"
         >
           About your data
         </SettingsSectionLink>
