@@ -8,6 +8,7 @@ import {
 
 import { addEntry, openNewEntry, openNewEntryFromHome } from "./new-entry";
 import { createGlossary, openNewGlossary, saveGlossary } from "./new-glossary";
+import { chooseFile, seedGlossaries } from "./seed";
 
 test.use(devices["Pixel 7"]);
 
@@ -131,6 +132,91 @@ test("everything to tap is at least 44px", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Export" })).toBeVisible();
   expect(await smallTargets(page, "main")).toEqual([]);
 });
+
+test("everything to tap in the rarer states is at least 44px", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await expect(
+    page.getByRole("heading", { name: "Welcome to dictio" }),
+  ).toBeVisible();
+  expect(await smallTargets(page, "main")).toEqual([]);
+
+  await page.goto("/no-such-page");
+  expect(await smallTargets(page, "main")).toEqual([]);
+
+  await seedGlossaries(page);
+  await chooseFile(page, []);
+  await expect(page.getByRole("alertdialog")).toBeVisible();
+  // Its opening animation scales it up from a little smaller.
+  await expect.poll(() => smallTargets(page, "alertdialog")).toEqual([]);
+
+  await page.goto("/search");
+  const tag = page.getByRole("combobox", { name: "Tag" });
+  await tag.click();
+  await expect.poll(() => smallTargets(page, "listbox")).toEqual([]);
+  await page.getByRole("option", { name: "home" }).click();
+  await expect(page.getByRole("listbox")).toBeHidden();
+  // Also the button that clears the filter.
+  await expect(
+    page.getByRole("button", { name: "Clear tag filter" }),
+  ).toBeVisible();
+  expect(await smallTargets(page, "main")).toEqual([]);
+
+  await page.goto("/");
+  await page.getByRole("link", { name: "pink", exact: true }).click();
+  await expect(page.getByText("No entries yet")).toBeVisible();
+  expect(await smallTargets(page, "main")).toEqual([]);
+  await page.goto(page.url().replace("/glossary", "/train"));
+  await expect(page.getByRole("main").getByRole("link")).toBeVisible();
+  expect(await smallTargets(page, "main")).toEqual([]);
+
+  // As another tab with a newer dictio does.
+  await page.evaluate(() => {
+    indexedDB.open("dictio", 1000);
+  });
+  await expect(page.getByRole("button", { name: "Reload" })).toBeVisible();
+  await expect.poll(() => smallTargets(page, "alertdialog")).toEqual([]);
+});
+
+// It is text in a sentence, so its own box is as small as a line. What counts is
+// where a tap reaches it. On a wide screen the sentence fits on one line, at the
+// top of the page and with the top bar right under it.
+for (const { screen, viewport } of [
+  { screen: "a phone", viewport: devices["Pixel 7"].viewport },
+  { screen: "a wide screen", viewport: { width: 1280, height: 800 } },
+]) {
+  test(`the banner's link takes taps on 44 by 44px on ${screen}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport);
+    await page.goto("/");
+    const link = page
+      .getByRole("alert")
+      .getByRole("link", { name: "About your data" });
+    await expect(link).toBeVisible();
+
+    const missed = await link.evaluate((element) => {
+      const { x, y, width, height } = element.getBoundingClientRect();
+      return [
+        { side: "left", dx: -21.5, dy: 0 },
+        { side: "right", dx: 21.5, dy: 0 },
+        { side: "top", dx: 0, dy: -21.5 },
+        { side: "bottom", dx: 0, dy: 21.5 },
+      ]
+        .filter(
+          ({ dx, dy }) =>
+            document.elementFromPoint(
+              x + width / 2 + dx,
+              y + height / 2 + dy,
+            ) !== element,
+        )
+        .map(({ side }) => side);
+    });
+
+    expect(missed).toEqual([]);
+  });
+}
 
 /** Where something is on the screen. */
 async function edges(target: Locator) {
