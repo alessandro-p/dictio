@@ -92,6 +92,18 @@ test("importing an exported file after changing everything restores what was exp
   );
 });
 
+// Screen readers only announce changes to a live region they already know.
+test("a finished import is announced", async () => {
+  const user = userEvent.setup();
+  await openYourData();
+  const liveRegions = screen.getAllByRole("status");
+
+  await importFile(user, deviceFile(dictioFile([milan])));
+
+  const message = await screen.findByText("Imported 1 glossary and 2 entries.");
+  expect(liveRegions).toContain(message);
+});
+
 test("an import keeps the settings, such as the last export", async () => {
   const user = userEvent.setup();
   const { recordExport } = await import("@/lib/storage");
@@ -262,6 +274,8 @@ test.each([
 
 test("a file that can't be read says so, and changes nothing", async () => {
   const user = userEvent.setup();
+  await saveGlossary([{ term: "casa" }]);
+  const before = await storedGlossaries();
   await openYourData();
   // As when it has been moved or changed since it was chosen.
   const gone = Object.assign(deviceFile(""), {
@@ -274,6 +288,8 @@ test("a file that can't be read says so, and changes nothing", async () => {
   await waitFor(() =>
     expect(alert()).toBe("Couldn't read this file. Nothing has changed."),
   );
+  expect(queryConfirmation()).toBeNull();
+  expect(await storedGlossaries()).toEqual(before);
 });
 
 /** A file that takes until `finishReading` to be read. */
@@ -473,10 +489,10 @@ test.each([
   },
 );
 
-// Cache Components keeps a visited route mounted inside a hidden <Activity>.
-test("leaving Settings cancels an import that isn't confirmed, and forgets the last one", async () => {
-  const user = userEvent.setup();
+/** Your data, on a screen that can be left and come back to. */
+async function renderKeptYourData() {
   const { YourData } = await import("./your-data");
+  // Cache Components keeps a visited route mounted inside a hidden <Activity>.
   const settings = (mode: "visible" | "hidden") => (
     <Activity mode={mode}>
       <main>
@@ -486,30 +502,52 @@ test("leaving Settings cancels an import that isn't confirmed, and forgets the l
   );
   const page = render(settings("visible"));
   await screen.findByRole("button", { name: "Import" });
+  return {
+    leave: () => page.rerender(settings("hidden")),
+    async comeBack() {
+      page.rerender(settings("visible"));
+      await screen.findByRole("button", { name: "Import" });
+    },
+  };
+}
+
+test("leaving Settings cancels an import that isn't confirmed, and forgets the last one", async () => {
+  const user = userEvent.setup();
+  const { leave, comeBack } = await renderKeptYourData();
   await chooseFile(user, deviceFile(dictioFile([milan])));
   await findConfirmation();
 
-  page.rerender(settings("hidden"));
-  page.rerender(settings("visible"));
-
-  await screen.findByRole("button", { name: "Import" });
+  leave();
+  await comeBack();
   expect(queryConfirmation()).toBeNull();
 
   await importFile(user, deviceFile(dictioFile([milan])));
   await screen.findByText(/^Imported/);
-  page.rerender(settings("hidden"));
-  page.rerender(settings("visible"));
-  await screen.findByRole("button", { name: "Import" });
+  leave();
+  await comeBack();
   expect(screen.queryByText(/^Imported/)).toBeNull();
 
   // Still being read when the person leaves.
   const slow = slowFile("slow.json");
   await chooseFile(user, slow.file);
-  page.rerender(settings("hidden"));
+  leave();
   await slow.finishReading(dictioFile([milan]));
-  page.rerender(settings("visible"));
-  await screen.findByRole("button", { name: "Import" });
+  await comeBack();
   expect(queryConfirmation()).toBeNull();
+});
+
+test("an import that finishes after leaving Settings says nothing on return", async () => {
+  const user = userEvent.setup();
+  const { leave, comeBack } = await renderKeptYourData();
+  const finishOtherWrite = await keepDatabaseBusy();
+  await importFile(user, deviceFile(dictioFile([milan])));
+
+  leave();
+  finishOtherWrite();
+  await waitFor(async () => expect(await storedGlossaries()).toEqual([milan]));
+  await comeBack();
+
+  expect(screen.queryByText(/^Imported/)).toBeNull();
 });
 
 test.each([

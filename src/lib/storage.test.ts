@@ -241,8 +241,13 @@ test.each([
     problem: "a too long example sentence",
     entry: { ...casa, exampleSentences: ["a".repeat(501)] },
   },
+  {
+    problem: "11 example sentences",
+    entry: { ...casa, exampleSentences: eleven },
+  },
   { problem: "a too long note", entry: { ...casa, note: "a".repeat(2001) } },
   { problem: "no note", entry: { ...casa, note: undefined } },
+  { problem: "11 tags", entry: { ...casa, tags: eleven } },
   { problem: "a too long tag", entry: { ...casa, tags: ["a".repeat(41)] } },
   { problem: "a tag with a comma", entry: { ...casa, tags: ["a, b"] } },
 ])(
