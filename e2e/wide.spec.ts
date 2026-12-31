@@ -147,6 +147,7 @@ async function doubleClickToOpen(page: Page, name: string, title = name) {
   // Long enough for the form to close, if it were going to.
   await page.waitForTimeout(300);
   await expect(dialog).toBeVisible();
+  await expect(dialog.locator(":focus")).toHaveCount(1);
   await page.mouse.click(20, y);
   await expect(dialog).toBeHidden();
 }
