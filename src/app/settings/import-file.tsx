@@ -25,6 +25,7 @@ import {
   type Glossary,
 } from "@/lib/storage";
 import { withdrawEveryUndo } from "@/lib/undo";
+import { useSinglePress } from "@/lib/use-single-press";
 
 const REFUSALS: Record<FileFailure | "unreadable", string> = {
   unreadable: "Couldn't read this file. Nothing has changed.",
@@ -57,6 +58,8 @@ export function ImportFile({
   const isShown = useRef(false);
   const choiceCount = useRef(0);
   const [current, setCurrent] = useState<Import>();
+  // Focus returns to Import on closing, so a held Enter would press it too.
+  useSinglePress();
 
   // Next.js keeps the screen after the person leaves it. Coming back mustn't
   // find a question or a message from last time.

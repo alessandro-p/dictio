@@ -49,6 +49,39 @@ test("an exported file can be imported, also when chosen again after a cancel", 
   await expect(page.getByRole("heading", { name: "città" })).toBeVisible();
 });
 
+test("a held Enter imports once, and doesn't open the file picker again", async ({
+  page,
+}) => {
+  await page.goto("/settings");
+  const downloading = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Export" }).click();
+  await chooseFile(page, await (await downloading).path());
+  const confirmation = page.getByRole("alertdialog");
+  const importButton = page.getByRole("button", { name: "Import" });
+  // Counted as they happen, as Playwright hears of a file picker only later.
+  await page.evaluate(() => {
+    document.addEventListener(
+      "click",
+      ({ target }) => {
+        if (!(target instanceof HTMLInputElement)) return;
+        document.body.dataset.pickers = "opened";
+      },
+      true,
+    );
+  });
+  await confirmation
+    .getByRole("button", { name: "Replace everything" })
+    .focus();
+
+  await page.keyboard.down("Enter");
+  await expect(importButton).toBeFocused();
+  // A key that is already down repeats, as when the person holds it.
+  await page.keyboard.down("Enter");
+  await page.keyboard.up("Enter");
+
+  await expect(page.locator("body")).not.toHaveAttribute("data-pickers");
+});
+
 // Next.js keeps Settings, hidden, and the confirmation isn't inside its page.
 test("Back leaves the confirmation of an import behind", async ({ page }) => {
   await page.goto("/");
