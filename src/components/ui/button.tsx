@@ -2,22 +2,47 @@ import { Button as ButtonPrimitive } from "@base-ui/react/button";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "cn";
 
+/** A ring that touches the button, for buttons of another colour than it. */
+const TOUCHING_RING =
+  "focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring aria-invalid:focus-visible:ring-ring dark:aria-invalid:focus-visible:ring-ring";
+
+/**
+ * A ring with a gap, for buttons of its own colour, which would only look bigger
+ * without one. An outline, as its gap shows whatever the button is on. The
+ * scroll margin leaves room for it when Tab scrolls the button into view.
+ */
+const PARTED_RING =
+  "focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid focus-visible:scroll-m-2 aria-invalid:focus-visible:ring-0";
+
 const buttonVariants = cva(
-  "group/button inline-flex max-w-full shrink-0 items-center justify-center rounded-lg border border-transparent bg-clip-padding text-sm font-medium transition-all outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 aria-invalid:focus-visible:ring-ring dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 dark:aria-invalid:focus-visible:ring-ring [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "group/button inline-flex max-w-full shrink-0 items-center justify-center rounded-lg border border-transparent bg-clip-padding text-sm font-medium transition-all outline-none select-none active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
-        default:
+        default: cn(
+          PARTED_RING,
           "bg-primary text-primary-foreground hover:bg-[color-mix(in_oklch,var(--primary),var(--foreground)_15%)]",
-        outline:
+        ),
+        outline: cn(
+          TOUCHING_RING,
           "border-border bg-background hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:border-input dark:bg-input/30 dark:hover:bg-input/50 dark:focus-visible:border-ring",
-        secondary:
+        ),
+        secondary: cn(
+          TOUCHING_RING,
           "bg-secondary text-secondary-foreground hover:bg-[color-mix(in_oklch,var(--secondary),var(--foreground)_5%)] aria-expanded:bg-secondary aria-expanded:text-secondary-foreground",
-        ghost:
+        ),
+        ghost: cn(
+          TOUCHING_RING,
           "hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:hover:bg-muted/50",
-        destructive:
+        ),
+        destructive: cn(
+          TOUCHING_RING,
           "bg-destructive/10 text-destructive hover:bg-destructive/20 focus-visible:border-destructive focus-visible:ring-destructive dark:hover:bg-destructive/14",
-        link: "text-primary underline-offset-4 hover:underline",
+        ),
+        link: cn(
+          TOUCHING_RING,
+          "text-primary underline-offset-4 hover:underline",
+        ),
       },
       size: {
         default:
