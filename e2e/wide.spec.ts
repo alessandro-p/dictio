@@ -133,11 +133,11 @@ test("a form is a dialog in the middle, which Escape and a click outside close",
  * Double clicks a button that opens a form, the second click landing outside the
  * form, and then clicks outside it once more.
  */
-async function doubleClickToOpen(page: Page, name: string, title = name) {
+async function doubleClickToOpen(page: Page, name: string) {
   const { left, right, top, bottom } = await edges(button(page, name));
   const [x, y] = [(left + right) / 2, (top + bottom) / 2];
   await page.mouse.click(x, y);
-  const dialog = page.getByRole("dialog", { name: title });
+  const dialog = page.getByRole("dialog", { name });
   await expect(dialog).toBeVisible();
   await expect.poll(async () => (await edges(dialog)).top).toBeGreaterThan(y);
 
