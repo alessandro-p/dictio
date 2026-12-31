@@ -4,7 +4,6 @@ import { useState } from "react";
 
 import { today } from "@/lib/calendar-date";
 import { downloadJson } from "@/lib/download";
-import { ignoreSecondTap } from "@/lib/ignore-second-tap";
 import { buildExport, recordExport, type LastExport } from "@/lib/storage";
 
 const FAILURES = {
@@ -23,7 +22,6 @@ export function useExport(lastExport: LastExport | null | undefined) {
   const [isExporting, setIsExporting] = useState(false);
 
   async function handleExport() {
-    ignoreSecondTap();
     // A key pressed again while it exports would otherwise download two files.
     if (isExporting) return;
     setIsExporting(true);

@@ -59,7 +59,6 @@ export function ExportReminder({
   if (!isDue) return null;
 
   async function handleDismiss() {
-    ignoreSecondTap();
     // Taken away first, so that a second failure is announced too.
     setDismissFailed(false);
     const result = await snoozeExportReminder(addDays(today(), REMINDER_DAYS));
@@ -89,14 +88,14 @@ export function ExportReminder({
         <CardContent className="flex flex-col gap-3">
           <div className="flex flex-wrap gap-2">
             <Button
-              onClick={() => {
+              onClick={ignoreSecondTap(() => {
                 setDismissFailed(false);
                 void handleExport();
-              }}
+              })}
             >
               Export
             </Button>
-            <Button variant="ghost" onClick={handleDismiss}>
+            <Button variant="ghost" onClick={ignoreSecondTap(handleDismiss)}>
               Dismiss for {REMINDER_DAYS} days
             </Button>
           </div>

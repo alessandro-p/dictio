@@ -4,10 +4,12 @@ import { afterEach, beforeEach, vi } from "vitest";
 
 import { fakeDevice } from "@/test/device";
 import { announceUrlChanges } from "@/test/navigation";
+import { pauseBeforeTaps } from "@/test/taps";
 
 vi.mock("next/navigation", () => import("@/test/navigation"));
 vi.mock("next/link", () => import("@/test/link"));
 announceUrlChanges();
+pauseBeforeTaps();
 
 // jsdom has no layout, so it has nothing to scroll and leaves this out.
 Element.prototype.scrollIntoView = () => {};

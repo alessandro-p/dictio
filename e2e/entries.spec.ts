@@ -283,16 +283,40 @@ test("dismissing the Undo bar keeps the scroll position", async ({ page }) => {
   expect(await scrollTop(page)).toBe(position);
 });
 
-test("a double click on Delete deletes one entry", async ({ page }) => {
-  await openLargeGlossary(page, 3);
+// The slow one is for a system set to wait long for a double click.
+for (const delay of [100, 700]) {
+  test(`a double click on Delete, ${delay}ms a click, deletes one entry`, async ({
+    page,
+  }) => {
+    await openLargeGlossary(page, 3);
 
-  // The next card takes the place of the first between the two clicks.
+    // The next card takes the place of the first between the two clicks.
+    await page
+      .getByRole("button", { name: "Delete term 001" })
+      .dblclick({ delay });
+
+    await expect(page.getByText("2 entries")).toBeVisible();
+    // Long enough for a second delete, if there were one.
+    await page.waitForTimeout(300);
+    await expect(page.getByText("2 entries")).toBeVisible();
+  });
+}
+
+test("double-clicking a word on a card or in a field selects it", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await createGlossary(page, "Trip to Rome");
+  await addEntry(page, "casa grande", "house");
   await page
-    .getByRole("button", { name: "Delete term 001" })
-    .dblclick({ delay: 100 });
+    .getByRole("heading", { name: "casa grande" })
+    .dblclick({ position: { x: 10, y: 10 } });
+  const selection = () => page.evaluate(() => getSelection()?.toString());
+  expect((await selection())?.trim()).toBe("casa");
 
-  await expect(page.getByText("2 entries")).toBeVisible();
-  // Long enough for a second delete, if there were one.
-  await page.waitForTimeout(300);
-  await expect(page.getByText("2 entries")).toBeVisible();
+  await page.getByRole("button", { name: "Edit casa grande" }).click();
+  await page
+    .getByLabel("Term", { exact: true })
+    .dblclick({ position: { x: 20, y: 20 } });
+  expect((await selection())?.trim()).toBe("casa");
 });

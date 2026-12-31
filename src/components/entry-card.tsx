@@ -15,6 +15,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { FieldError } from "@/components/ui/field";
+import { ignoreSecondTap } from "@/lib/ignore-second-tap";
 import { inLanguage } from "@/lib/languages";
 import type { EntryMatches } from "@/lib/search";
 import { openEditSheet } from "@/lib/sheet-url";
@@ -50,10 +51,7 @@ export function EntryCard({
 }) {
   const [deleteFailed, setDeleteFailed] = useState(false);
 
-  async function handleDelete(event: React.MouseEvent) {
-    // The next card takes this one's place at once, so the second click of a
-    // double click would delete that one too, and leave only that one to undo.
-    if (event.detail > 1) return;
+  async function handleDelete() {
     // Taken away first, so that a second failure is announced too.
     setDeleteFailed(false);
     const result = await deleteEntry(entry.id);
@@ -98,7 +96,9 @@ export function EntryCard({
             variant="ghost"
             className={ACTION_CLASS}
             aria-label={`Delete ${entry.term}`}
-            onClick={handleDelete}
+            // The next card takes this one's place at once, so a second tap
+            // would delete that one too, and leave only that one to undo.
+            onClick={ignoreSecondTap(handleDelete)}
           >
             <Trash2Icon />
             Delete

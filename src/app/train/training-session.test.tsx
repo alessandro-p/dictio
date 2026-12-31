@@ -6,6 +6,7 @@ import { expectNoAxeViolations } from "@/test/axe";
 import { press } from "@/test/entry-form";
 import { openRoute } from "@/test/routes";
 import { saveGlossary } from "@/test/saved-glossary";
+import { tapAt } from "@/test/taps";
 import {
   answer,
   answerAll,
@@ -138,26 +139,96 @@ test("End session stops early, and the score counts only the cards answered", as
   expect(screen.queryByRole("button", { name: KNEW })).toBeNull();
 });
 
-test("the second click of a double click neither answers a card nor reveals the next", async () => {
-  const user = userEvent.setup();
+/** Opens a session of two entries. Returns the term it starts with. */
+async function openTwoCards() {
   const id = await saveGlossary([{ term: "casa" }, { term: "mela" }]);
   await openTraining(id);
-  const first = await shownTerm();
-  /** What takes a button's place gets the second click where it was. */
-  const click = (name: string, detail: number) =>
-    act(() =>
-      screen
-        .getByRole("button", { name })
-        .dispatchEvent(new MouseEvent("click", { bubbles: true, detail })),
-    );
+  return shownTerm();
+}
 
-  click(REVEAL, 1);
-  click(KNEW, 2);
-  expect(screen.getByRole("heading", { level: 2 }).textContent).toBe(first);
+const button = (name: string) => screen.getByRole("button", { name });
+const cardTerm = () => screen.getByRole("heading", { level: 2 }).textContent;
 
-  await press(user, KNEW);
-  click(REVEAL, 2);
-  expect(await shownTerm()).not.toBe(first);
+test("the second tap of a double tap neither answers a card nor reveals the next", async () => {
+  const first = await openTwoCards();
+
+  tapAt(button(REVEAL), { x: 100 });
+  // What takes a button's place gets the second tap where it was.
+  tapAt(button(KNEW), { x: 110, after: 150 });
+  expect(cardTerm()).toBe(first);
+  // Nor does a third one.
+  tapAt(button(KNEW), { x: 100, after: 150 });
+  expect(cardTerm()).toBe(first);
+
+  tapAt(button(KNEW), { x: 100, after: 600 });
+  expect(cardTerm()).not.toBe(first);
+  tapAt(button(REVEAL), { x: 100, after: 150 });
+  expect(button(REVEAL)).toBeTruthy();
+});
+
+test("an ignored tap doesn't put off the next one that counts", async () => {
+  const first = await openTwoCards();
+
+  tapAt(button(REVEAL), { x: 100 });
+  tapAt(button(KNEW), { x: 100, after: 250 });
+  expect(cardTerm()).toBe(first);
+  // 500ms after the tap that revealed.
+  tapAt(button(KNEW), { x: 100, after: 250 });
+
+  expect(cardTerm()).not.toBe(first);
+});
+
+test("a slow double click, which the browser counts, answers nothing", async () => {
+  const first = await openTwoCards();
+
+  tapAt(button(REVEAL), { x: 100 });
+  // Where the system's double click is slow.
+  tapAt(button(KNEW), { x: 100, after: 1000, detail: 2 });
+
+  expect(cardTerm()).toBe(first);
+});
+
+test("a double tap that begins on something else reveals nothing", async () => {
+  await openTwoCards();
+
+  tapAt(document.body, { x: 100 });
+  tapAt(button(REVEAL), { x: 100, after: 150 });
+
+  expect(button(REVEAL)).toBeTruthy();
+});
+
+test.each([
+  { name: "a quick tap elsewhere", x: 144, after: 150 },
+  { name: "a tap at the same spot 400ms later", x: 100, after: 400 },
+])("$name counts", async ({ x, after }) => {
+  const first = await openTwoCards();
+
+  tapAt(button(REVEAL), { x: 100 });
+  tapAt(button(KNEW), { x, after });
+
+  expect(cardTerm()).not.toBe(first);
+});
+
+test("a key press starts afresh, for a tap right after it", async () => {
+  const user = userEvent.setup();
+  await openTwoCards();
+
+  tapAt(button(REVEAL), { x: 100 });
+  // Answers, as the focus is on "I knew it".
+  await user.keyboard("{Enter}");
+  tapAt(button(REVEAL), { x: 100, after: 150 });
+
+  expect(button(KNEW)).toBeTruthy();
+});
+
+test("Enter pressed twice reveals and answers, however quickly", async () => {
+  const user = userEvent.setup();
+  const first = await openTwoCards();
+  expect(document.activeElement).toBe(button(REVEAL));
+
+  await user.keyboard("{Enter}{Enter}");
+
+  expect(cardTerm()).not.toBe(first);
 });
 
 test("the reveal animates, but not for a person who asked for reduced motion", async () => {
