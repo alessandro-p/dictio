@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import { addEntry, openNewEntry, openNewEntryFromHome } from "./new-entry";
 import { chooseFile } from "./seed";
@@ -246,6 +246,81 @@ test("with text at 200%, a short term doubles and no term is broken", async ({
     await reveal.click();
     await page.getByRole("button", { name: "I knew it" }).press("Enter");
   }
+});
+
+/** Expects the two to be beside each other, not one below the other. */
+async function expectSameRow(first: Locator, second: Locator) {
+  await expect(first).toBeVisible();
+  await expect(second).toBeVisible();
+  const a = await first.boundingBox();
+  const b = await second.boundingBox();
+  const isSameRow = !!a && !!b && a.y < b.y + b.height && b.y < a.y + a.height;
+  expect.soft(isSameRow, `${first} beside ${second}`).toBe(true);
+}
+
+test("at the normal text size, nothing wraps on a phone 320px wide", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 844 });
+  await importGlossaries(page);
+
+  await page.goto("/");
+  const glossary = page.getByRole("link", {
+    name: "Italian basics",
+    exact: true,
+  });
+  await expectSameRow(
+    glossary,
+    page.getByRole("link", { name: "Train Italian basics" }),
+  );
+
+  await glossary.click();
+  const title = page.getByRole("heading", { level: 1 });
+  await expectSameRow(
+    title,
+    page.getByRole("link", { name: "Back to your glossaries" }),
+  );
+  await expectSameRow(
+    title,
+    page.getByRole("button", { name: "Glossary settings" }),
+  );
+  const edit = page.getByRole("button", { name: "Edit arrivederci" });
+  const deleteButton = page.getByRole("button", { name: "Delete arrivederci" });
+  await expectSameRow(page.getByRole("heading", { name: "arrivederci" }), edit);
+  await expectSameRow(edit, deleteButton);
+
+  const sheet = await openNewEntry(page);
+  await sheet.getByRole("button", { name: "Add translation" }).click();
+  await expectSameRow(
+    sheet.getByText("Translation 2", { exact: true }),
+    sheet.getByRole("button", { name: "Remove translation 2" }),
+  );
+  await sheet.getByRole("button", { name: "Close" }).click();
+  await expect(sheet).toBeHidden();
+
+  await deleteButton.click();
+  const bar = page.getByRole("region", { name: "Deleted entry" });
+  await expectSameRow(
+    bar.getByRole("status"),
+    bar.getByRole("button", { name: "Undo" }),
+  );
+
+  await page.getByRole("link", { name: "Train Italian basics" }).click();
+  await page.getByRole("button", { name: "Show translations" }).click();
+  await expectSameRow(
+    page.getByRole("button", { name: "I knew it" }),
+    page.getByRole("button", { name: "I didn't" }),
+  );
+
+  await page.goto("/search");
+  await expectSameRow(
+    page.getByRole("link", { name: "Back to your glossaries" }),
+    page.getByRole("searchbox"),
+  );
+  await expectSameRow(
+    page.getByRole("combobox", { name: "Glossary" }),
+    page.getByRole("combobox", { name: "Tag" }),
+  );
 });
 
 test("with text at 200%, focus moving through the cards is never behind the Undo bar", async ({
