@@ -71,7 +71,8 @@ test("an entry added to a glossary is still there after a reload", async ({
   await expect(page.getByRole("heading", { name: "casa" })).toBeVisible();
   await expect(page.getByText("house")).toBeVisible();
   await page.getByRole("link", { name: "Back to your glossaries" }).click();
-  await expect(page.getByText("1 entry")).toBeVisible();
+  // By role, as the glossary's own count is still on the page, hidden.
+  await expect(page.getByRole("listitem").getByText("1 entry")).toBeVisible();
 });
 
 test("scrolling a large glossary to the end shows every entry", async ({
