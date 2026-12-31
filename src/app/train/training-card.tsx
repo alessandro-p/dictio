@@ -12,6 +12,7 @@ import { closeSheet, useOpenSheet } from "@/lib/sheet-url";
 import type { Entry, Glossary } from "@/lib/storage";
 import { useHiddenUndoBar } from "@/lib/undo";
 import { useReducedMotion } from "@/lib/use-reduced-motion";
+import { useStartAtTop } from "@/lib/use-start-at-top";
 
 /** One term to recall. Give it the entry's id as its key, to start hidden. */
 export function TrainingCard({
@@ -40,14 +41,17 @@ export function TrainingCard({
   return (
     <div className="flex flex-1 flex-col">
       <div className="flex flex-1 flex-col py-4">
-        {/* As tall as the screen, so that the reveal doesn't move the term. */}
-        <Card className="flex-1">
-          <CardHeader>
+        {/* As tall as the screen, with the term in the middle. The header ends
+            where one line of it does there: half the screen's height, less what
+            is above and below the card. As that has nothing to do with what
+            follows, the reveal doesn't move the term. */}
+        <Card className="flex-1 text-center">
+          <CardHeader className="min-h-[calc(50svh-5.25rem)] content-end justify-items-center">
             <CardTitle>
               <h2
                 id={termId}
                 {...inLanguage(glossary.firstLanguage)}
-                className="w-fit text-3xl wrap-anywhere"
+                className="text-3xl wrap-anywhere"
               >
                 {entry.term}
               </h2>
@@ -59,7 +63,7 @@ export function TrainingCard({
             {isRevealed && (
               <div
                 className={cn(
-                  "flex flex-col gap-3",
+                  "flex flex-col gap-3 *:items-center",
                   !isMotionReduced &&
                     "animate-in duration-200 fade-in-0 slide-in-from-top-2",
                 )}
@@ -104,20 +108,6 @@ export function TrainingCard({
       </div>
     </div>
   );
-}
-
-/**
- * Scrolls to the top for a new card, as the page stays where the last one was
- * answered.
- */
-function useStartAtTop() {
-  const hasStarted = useRef(false);
-  useEffect(() => {
-    // Effects run again on coming back, when the person's place should stay.
-    if (hasStarted.current) return;
-    hasStarted.current = true;
-    document.documentElement.scrollTop = 0;
-  }, []);
 }
 
 /**

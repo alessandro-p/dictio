@@ -11,6 +11,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import type { Entry, Glossary } from "@/lib/storage";
 import { useCardFocusAfterUndo } from "@/lib/use-card-focus-after-undo";
 import { useEditButtons } from "@/lib/use-edit-buttons";
+import { useStartAtTop } from "@/lib/use-start-at-top";
 
 /** The score, and the missed entries to correct or to train on again. */
 export function TrainingResult({
@@ -36,13 +37,14 @@ export function TrainingResult({
   const missed = entries.filter(({ id }) => answers.get(id) === false);
   const knownCount = [...answers.values()].filter(Boolean).length;
   const findNextControl = () => retryRef.current ?? doneRef.current;
+  useStartAtTop();
 
   useEffect(() => {
     // Effects run again on coming back, when the person's place in the list
     // should stay.
     if (hasTakenFocus.current) return;
     hasTakenFocus.current = true;
-    (retryRef.current ?? doneRef.current)?.focus();
+    (retryRef.current ?? doneRef.current)?.focus({ preventScroll: true });
   }, []);
 
   useCardFocusAfterUndo({

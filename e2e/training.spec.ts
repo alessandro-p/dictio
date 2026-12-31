@@ -1,4 +1,10 @@
-import { expect, test, type Page } from "@playwright/test";
+import {
+  devices,
+  expect,
+  test,
+  type Locator,
+  type Page,
+} from "@playwright/test";
 
 import { addEntry } from "./new-entry";
 import { createGlossary } from "./new-glossary";
@@ -182,10 +188,7 @@ test("the answers stay in reach below a card taller than the screen", async ({
 }) => {
   await page.setViewportSize({ width: 390, height: 600 });
   await openGlossary(page, ["casa"]);
-  await button(page, "Edit casa").click();
-  await page.getByLabel("Note").fill("A line\n".repeat(60) + "The end");
-  await button(page, "Save").click();
-  await expect(page.getByText("The end")).toBeAttached();
+  await addNote(page, "A line\n".repeat(60) + "The end");
   await train(page).click();
 
   await button(page, "Show translations").click();
@@ -216,6 +219,84 @@ test("each new card starts at its top", async ({ page }) => {
   await expect(term).not.toHaveText(first);
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
 });
+
+test("the end screen starts at its top", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 600 });
+  await openGlossary(page, ["casa"]);
+  await addNote(page, "A line\n".repeat(60) + "The end");
+  await train(page).click();
+  await button(page, "Show translations").click();
+  // Past where the score will be, though not past the buttons below it. The
+  // focus that one of them gets would scroll back up to it.
+  await page.evaluate(() => window.scrollTo(0, 130));
+  expect(await page.evaluate(() => window.scrollY)).toBe(130);
+
+  await button(page, "I didn't").click();
+
+  await expect(
+    page.getByRole("heading", { name: "You knew 0 of 1" }),
+  ).toBeInViewport({ ratio: 1 });
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  await expect(button(page, "Train missed entries")).toBeFocused();
+});
+
+/** Gives the entry "casa" a note. */
+async function addNote(page: Page, note: string) {
+  await button(page, "Edit casa").click();
+  await page.getByLabel("Note").fill(note);
+  await button(page, "Save").click();
+  await expect(page.getByRole("dialog")).toBeHidden();
+}
+
+/** The middle of something in the window, and its top. */
+async function place(target: Locator) {
+  const box = await target.boundingBox();
+  if (!box) throw new Error("Not on the screen");
+  return {
+    x: box.x + box.width / 2,
+    y: box.y + box.height / 2,
+    top: box.y,
+  };
+}
+
+for (const { screen, viewport } of [
+  { screen: "a phone", viewport: devices["Pixel 7"].viewport },
+  { screen: "a wide screen", viewport: { width: 1280, height: 800 } },
+]) {
+  for (const { length, lines } of [
+    { length: "short", lines: 1 },
+    { length: "long", lines: 60 },
+  ]) {
+    test(`on ${screen}, the term is in the middle of its card, and stays there when a ${length} text is revealed`, async ({
+      page,
+    }) => {
+      // It would only move the text on its way to where it stays.
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.setViewportSize(viewport);
+      await openGlossary(page, ["casa"]);
+      await addNote(page, "A line\n".repeat(lines) + "The end");
+      await train(page).click();
+      const term = page.getByRole("heading", { level: 2, name: "casa" });
+      const card = page.getByRole("main").locator("[data-slot=card]");
+      await expect(button(page, "Show translations")).toBeFocused();
+      const before = await place(term);
+      const middle = await place(card);
+      expect(Math.abs(before.x - middle.x)).toBeLessThanOrEqual(1);
+      expect(Math.abs(before.y - middle.y)).toBeLessThanOrEqual(2);
+
+      await button(page, "Show translations").click();
+
+      await expect(translations(page)).toBeVisible();
+      expect(await place(term)).toEqual(before);
+      const translation = await place(translations(page).locator("p"));
+      expect(translation.top).toBeGreaterThan(before.y);
+      expect(Math.abs(translation.x - middle.x)).toBeLessThanOrEqual(1);
+      await expect(
+        page.getByRole("group", { name: "Note" }).locator("p"),
+      ).toHaveCSS("text-align", "center");
+    });
+  }
+}
 
 for (const { reducedMotion, count } of [
   { reducedMotion: "no-preference", count: 1 },
