@@ -132,12 +132,20 @@ export function ImportFile({
 }
 
 async function readFile(file: File): Promise<Import> {
-  let text: string;
+  let bytes: ArrayBuffer;
   try {
-    text = await file.text();
+    bytes = await file.arrayBuffer();
   } catch {
     // Moved or changed since it was chosen, say.
     return { step: "refused", reason: "unreadable" };
+  }
+  let text: string;
+  try {
+    // Not file.text(), which puts "\uFFFD" for what isn't UTF-8, so that a term
+    // would be stored damaged.
+    text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    return { step: "refused", reason: "not-dictio" };
   }
   const parsed = parseFile(text);
   return parsed.ok

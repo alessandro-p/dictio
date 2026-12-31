@@ -195,44 +195,54 @@ const NEWER =
 test.each([
   {
     file: "a malformed file",
-    text: dictioFile([milan]).slice(0, -20),
+    content: dictioFile([milan]).slice(0, -20),
+    message: NOT_DICTIO,
+  },
+  {
+    file: "a file saved again as Latin-1",
+    content: Buffer.from(
+      dictioFile([fileGlossary({ entries: [{ term: "perché" }] })]),
+      "latin1",
+    ),
     message: NOT_DICTIO,
   },
   {
     file: "another app's JSON",
-    text: JSON.stringify({ version: 1, words: ["casa"] }),
+    content: JSON.stringify({ version: 1, words: ["casa"] }),
     message: NOT_DICTIO,
   },
   {
     file: "a file from a newer dictio",
-    text: dictioFile([milan], 2),
+    content: dictioFile([milan], 2),
     message: NEWER,
   },
   {
     file: "a file with an unknown language",
-    text: dictioFile([milan, fileGlossary({ firstLanguage: "tlh" })]),
+    content: dictioFile([milan, fileGlossary({ firstLanguage: "tlh" })]),
     message: INVALID,
   },
   {
     file: "a file with a term twice",
-    text: dictioFile([
+    content: dictioFile([
       fileGlossary({ entries: [{ term: "Casa" }, { term: "casa " }] }),
     ]),
     message: INVALID,
   },
   {
     file: "a file with a too long term",
-    text: dictioFile([fileGlossary({ entries: [{ term: "a".repeat(201) }] })]),
+    content: dictioFile([
+      fileGlossary({ entries: [{ term: "a".repeat(201) }] }),
+    ]),
     message: INVALID,
   },
 ])(
   "$file is refused, changes nothing and can be chosen again",
-  async ({ text, message }) => {
+  async ({ content, message }) => {
     const user = userEvent.setup();
     await saveGlossary([{ term: "casa" }]);
     const before = await storedGlossaries();
     await openYourData();
-    const file = deviceFile(text);
+    const file = deviceFile(content);
 
     await chooseFile(user, file);
 
@@ -242,7 +252,8 @@ test.each([
     await expectNoAxeViolations();
 
     // Mended meanwhile, it is the same file to the browser.
-    Object.assign(file, { text: async () => dictioFile([milan]) });
+    const mended = deviceFile(dictioFile([milan]));
+    Object.assign(file, { arrayBuffer: () => mended.arrayBuffer() });
     await chooseFile(user, file);
     await findConfirmation();
     expect(screen.queryByText(message)).toBeNull();
@@ -254,7 +265,8 @@ test("a file that can't be read says so, and changes nothing", async () => {
   await openYourData();
   // As when it has been moved or changed since it was chosen.
   const gone = Object.assign(deviceFile(""), {
-    text: () => Promise.reject(new DOMException("Gone", "NotFoundError")),
+    arrayBuffer: () =>
+      Promise.reject(new DOMException("Gone", "NotFoundError")),
   });
 
   await chooseFile(user, gone);
@@ -267,8 +279,12 @@ test("a file that can't be read says so, and changes nothing", async () => {
 /** A file that takes until `finishReading` to be read. */
 function slowFile(name: string) {
   let finishReading: (text: string) => void = () => {};
-  const text = new Promise<string>((resolve) => (finishReading = resolve));
-  const file = Object.assign(deviceFile("", name), { text: () => text });
+  const bytes = new Promise<ArrayBuffer>((resolve) => {
+    finishReading = (text) => resolve(deviceFile(text).arrayBuffer());
+  });
+  const file = Object.assign(deviceFile("", name), {
+    arrayBuffer: () => bytes,
+  });
   return {
     file,
     finishReading: (read: string) => act(async () => finishReading(read)),
@@ -315,6 +331,15 @@ test("a slow file doesn't change the confirmation of one chosen after it", async
   await first.finishReading(dictioFile([milan]));
 
   expect(description(confirmation)).toContain("“last.json” has no glossaries.");
+});
+
+test("a file that starts with a byte order mark can be imported", async () => {
+  const user = userEvent.setup();
+  await openYourData();
+
+  await chooseFile(user, deviceFile(`\uFEFF${dictioFile([milan])}`));
+
+  await findConfirmation();
 });
 
 test("an import that fails halfway changes nothing, and trying again works", async () => {
@@ -478,13 +503,10 @@ test("leaving Settings cancels an import that isn't confirmed, and forgets the l
   expect(screen.queryByText(/^Imported/)).toBeNull();
 
   // Still being read when the person leaves.
-  let finishReading: ((text: string) => void) | undefined;
-  const slow = Object.assign(deviceFile(""), {
-    text: () => new Promise<string>((resolve) => (finishReading = resolve)),
-  });
-  await chooseFile(user, slow);
+  const slow = slowFile("slow.json");
+  await chooseFile(user, slow.file);
   page.rerender(settings("hidden"));
-  await act(async () => finishReading?.(dictioFile([milan])));
+  await slow.finishReading(dictioFile([milan]));
   page.rerender(settings("visible"));
   await screen.findByRole("button", { name: "Import" });
   expect(queryConfirmation()).toBeNull();

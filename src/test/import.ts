@@ -4,10 +4,19 @@ import type { UserEvent } from "@testing-library/user-event";
 import { press } from "@/test/entry-form";
 
 /** A file on the person's device. */
-export function deviceFile(text: string, name = "dictio-2026-03-05.json") {
-  const file = new File([text], name, { type: "application/json" });
-  // jsdom's File has no text().
-  return Object.assign(file, { text: () => Promise.resolve(text) });
+export function deviceFile(
+  content: string | Uint8Array,
+  name = "dictio-2026-03-05.json",
+) {
+  // Copied, so that its buffer has these bytes and no others.
+  const bytes = new Uint8Array(
+    typeof content === "string" ? new TextEncoder().encode(content) : content,
+  );
+  const file = new File([bytes], name, { type: "application/json" });
+  // jsdom's File has no arrayBuffer().
+  return Object.assign(file, {
+    arrayBuffer: () => Promise.resolve(bytes.buffer),
+  });
 }
 
 /** Presses Import, and picks this file in the file picker that it opens. */
