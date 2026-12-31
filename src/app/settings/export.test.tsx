@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, within } from "@testing-library/react";
+import { act, fireEvent, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 
@@ -22,7 +22,7 @@ async function openYourData() {
 
 /** What Your data says about the last export. */
 const lastExport = () =>
-  within(screen.getByRole("region", { name: "Your data" })).getByRole("status")
+  screen.getByText(/^Last export:/, { selector: '[role="status"]' })
     .textContent;
 
 test("Export downloads every glossary and entry in one file, as the app orders them", async () => {

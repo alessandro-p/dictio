@@ -24,8 +24,8 @@ export default function SettingsPage() {
       </SettingsSection>
       <SettingsSection id={YOUR_DATA_ID} title="Your data">
         <p className="mb-4 text-muted-foreground">
-          Export downloads one file with all your glossaries and entries.
-          Importing it again will be here.
+          Export downloads one file with all your glossaries and entries. Import
+          replaces everything here with what such a file has.
         </p>
         <Suspense fallback={<YourDataSkeleton />}>
           <YourData />
