@@ -93,6 +93,11 @@ export function withdrawUndo(glossaryId: string) {
   if (undo?.entry.glossaryId === glossaryId) update({});
 }
 
+/** Closes the bar whatever its entry, as every glossary has been replaced. */
+export function withdrawEveryUndo() {
+  update({});
+}
+
 /**
  * Focuses what this screen finds, once the Undo bar has closed and left focus
  * nowhere. While it finds nothing, as when still loading, each render asks
