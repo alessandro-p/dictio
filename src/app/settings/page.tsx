@@ -14,7 +14,8 @@ const APPEARANCE_ID = "appearance";
 
 export default function SettingsPage() {
   return (
-    // The room at the end is for the Undo bar, which can follow a person here.
+    // The Undo bar can follow a person here. On a phone it sits in the room at
+    // the end. A wide screen has no such room, and the bar comes after the page.
     <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-4 p-4 pb-24 md:p-6">
       <SettingsHeader />
       <SettingsSection id={APPEARANCE_ID} title="Appearance">
