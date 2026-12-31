@@ -122,13 +122,13 @@ test.describe("on a phone", () => {
     await followBannerLink(page);
     await expectTabIntoAbout();
 
-    // To a section with nothing to Tab to, so on to the one after it.
+    // To the section before it.
     await page.keyboard.press("Enter");
     await expect(
       page.getByRole("region", { name: "Your data", exact: true }),
     ).toBeFocused();
     await page.keyboard.press("Tab");
-    await expect(first).toBeFocused();
+    await expect(page.getByRole("button", { name: "Export" })).toBeFocused();
   });
 
   test("Back from a section returns to the top of Settings", async ({

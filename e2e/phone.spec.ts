@@ -7,7 +7,7 @@ import {
 } from "@playwright/test";
 
 import { addEntry, openNewEntry, openNewEntryFromHome } from "./new-entry";
-import { createGlossary, openNewGlossary } from "./new-glossary";
+import { createGlossary, openNewGlossary, saveGlossary } from "./new-glossary";
 
 test.use(devices["Pixel 7"]);
 
@@ -99,6 +99,8 @@ test("everything to tap is at least 44px", async ({ page }) => {
   await expect(
     page.getByRole("link", { name: "A", exact: true }),
   ).toBeVisible();
+  // Of the export reminder.
+  await expect(page.getByRole("button", { name: "Export" })).toBeVisible();
   expect(await smallTargets(page, "main")).toEqual([]);
   await page.getByRole("button", { name: "Add", exact: true }).click();
   await expect.poll(() => smallTargets(page, "menu")).toEqual([]);
@@ -126,6 +128,7 @@ test("everything to tap is at least 44px", async ({ page }) => {
   for (const choice of await choices.all()) {
     expect((await choice.boundingBox())?.height).toBeGreaterThanOrEqual(44);
   }
+  await expect(page.getByRole("button", { name: "Export" })).toBeVisible();
   expect(await smallTargets(page, "main")).toEqual([]);
 });
 
@@ -286,4 +289,91 @@ test("the sheet sits on the bottom edge, across the screen", async ({
       );
     })
     .toEqual({ left: 0, right: width, bottom: height });
+});
+
+/** Taps a button twice, 150ms apart, without looking in between. */
+async function doubleTap(page: Page, button: Locator) {
+  await button.scrollIntoViewIfNeeded();
+  const box = await button.boundingBox();
+  if (!box) throw new Error("Nothing to tap");
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  await page.touchscreen.tap(x, y);
+  await page.waitForTimeout(150);
+  await page.touchscreen.tap(x, y);
+  return { x, y };
+}
+
+/** Home with its export reminder over enough glossaries to move up into. */
+async function openHomeWithReminder(page: Page) {
+  await page.goto("/");
+  for (const name of ["A", "B", "C"]) {
+    if (name === "A") {
+      await createGlossary(page, name);
+    } else {
+      await page.getByRole("button", { name: "Add", exact: true }).click();
+      await page.getByRole("menuitem", { name: "New glossary" }).click();
+      await saveGlossary(page.getByRole("dialog"), name);
+    }
+    await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
+    if (name === "A") {
+      await addEntry(page, "casa", "house");
+      await expect(page.getByRole("heading", { name: "casa" })).toBeVisible();
+    }
+    await page.getByRole("link", { name: "Back to your glossaries" }).click();
+  }
+  return page.getByRole("region", { name: "Back up your data" });
+}
+
+for (const { name, files } of [
+  { name: "Export", files: 1 },
+  { name: "Dismiss for 30 days", files: 0 },
+]) {
+  test(`a double tap on the reminder's ${name} acts once and opens nothing`, async ({
+    page,
+  }) => {
+    const reminder = await openHomeWithReminder(page);
+    const downloads: string[] = [];
+    page.on("download", (download) =>
+      downloads.push(download.suggestedFilename()),
+    );
+
+    const tapped = await doubleTap(
+      page,
+      reminder.getByRole("button", { name }),
+    );
+
+    await expect(reminder).toBeHidden();
+    // Long enough for a second act, or for a glossary to open.
+    await page.waitForTimeout(500);
+    await expect(page).toHaveURL("/");
+    expect(downloads).toHaveLength(files);
+    // A link did move up under the finger.
+    const link = await page.evaluate(
+      ({ x, y }) => document.elementFromPoint(x, y)?.closest("a")?.pathname,
+      tapped,
+    );
+    expect(link).toBeDefined();
+    // And the next tap is heard.
+    await page.getByRole("link", { name: "B", exact: true }).tap();
+    await expect(
+      page.getByRole("heading", { level: 1, name: "B" }),
+    ).toBeVisible();
+  });
+}
+
+test("a double tap on Export in Settings downloads one file", async ({
+  page,
+}) => {
+  await page.goto("/settings");
+  const downloads: string[] = [];
+  page.on("download", (download) =>
+    downloads.push(download.suggestedFilename()),
+  );
+
+  await doubleTap(page, page.getByRole("button", { name: "Export" }));
+
+  await expect(page.getByText("Last export: today")).toBeVisible();
+  await page.waitForTimeout(500);
+  expect(downloads).toHaveLength(1);
 });
