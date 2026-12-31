@@ -69,34 +69,38 @@ function StoredGlossary({ id }: { id: string }) {
 
   return (
     <div className="pb-20 md:pb-0">
-      <header className="flex items-start gap-1">
-        <BackLink />
-        <ScreenHeading className="min-w-0 py-1.5 text-2xl wrap-anywhere md:py-1 md:text-3xl">
-          {glossary.name}
-        </ScreenHeading>
-        <Link
-          href="/search"
-          aria-label="Search this glossary"
-          onNavigate={() => startSearchIn(id)}
-          className={buttonVariants({
-            variant: "ghost",
-            size: "icon",
-            className: "ml-auto",
-          })}
-        >
-          <SearchIcon className="size-5" />
-        </Link>
-        <SettingsLink className="md:hidden" />
-        <Button
-          ref={settingsRef}
-          variant="ghost"
-          size="icon"
-          aria-label="Glossary settings"
-          className="-mr-2"
-          onClick={() => openSheet("glossary-settings")}
-        >
-          <EllipsisIcon className="size-5" />
-        </Button>
+      {/* The title goes below the buttons where larger text leaves it no room
+          beside them. At the normal size, a phone 320px wide has these 18rem. */}
+      <header className="@container">
+        <div className="flex items-start gap-1 @max-[18rem]:flex-wrap @max-[18rem]:justify-end @max-[18rem]:gap-x-0">
+          <BackLink />
+          <ScreenHeading className="min-w-0 flex-1 py-1.5 text-2xl wrap-anywhere md:py-1 md:text-3xl @max-[18rem]:order-last @max-[18rem]:basis-full">
+            {glossary.name}
+          </ScreenHeading>
+          <Link
+            href="/search"
+            aria-label="Search this glossary"
+            onNavigate={() => startSearchIn(id)}
+            className={buttonVariants({
+              variant: "ghost",
+              size: "icon",
+              className: "ml-auto",
+            })}
+          >
+            <SearchIcon className="size-5" />
+          </Link>
+          <SettingsLink className="md:hidden" />
+          <Button
+            ref={settingsRef}
+            variant="ghost"
+            size="icon"
+            aria-label="Glossary settings"
+            className="-mr-2"
+            onClick={() => openSheet("glossary-settings")}
+          >
+            <EllipsisIcon className="size-5" />
+          </Button>
+        </div>
       </header>
       <div className="mt-1 flex items-center justify-between gap-3">
         <p className="text-sm text-muted-foreground">

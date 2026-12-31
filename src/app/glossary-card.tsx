@@ -44,7 +44,7 @@ export function GlossaryCard({ glossary }: { glossary: Glossary }) {
         </CardDescription>
         {/* Above the link, so that a tap on Train, even a disabled one, doesn't
             open the glossary. */}
-        <CardAction className="relative self-center">
+        <CardAction className="relative self-center @max-[16rem]/card-header:mt-2">
           <TrainButton glossary={glossary} />
         </CardAction>
       </CardHeader>

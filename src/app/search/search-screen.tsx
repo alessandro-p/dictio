@@ -113,7 +113,7 @@ function OpenSearch() {
         />
       </search>
       {search && glossaries ? (
-        <div className="mt-2 grid grid-cols-2 gap-2">
+        <div className="mt-2 grid grid-cols-[repeat(auto-fit,minmax(min(8rem,100%),1fr))] gap-2">
           <FilterPicker
             label="Glossary"
             placeholder="Every glossary"
