@@ -7,8 +7,9 @@ import { useEffect, useLayoutEffect, useRef } from "react";
 import { useGlossaryId } from "@/lib/glossary-url";
 
 /**
- * Set from a move to another screen until that screen's heading is there, which
- * can take a read of the database.
+ * Unset until the first move to another screen, as loading a page is none.
+ * `focusedBefore` is what had focus at the last move, until a heading has seen
+ * to it, which can take a read of the database.
  */
 let move: { focusedBefore: Element | null } | undefined;
 
@@ -22,7 +23,6 @@ export function ScreenMoves() {
   const lastScreen = useRef(screen);
 
   useLayoutEffect(() => {
-    // Loading a page is no move.
     if (lastScreen.current === screen) return;
     lastScreen.current = screen;
     move = { focusedBefore: document.activeElement };
@@ -48,14 +48,15 @@ export function ScreenHeading({
     // Once the screen's other effects have run, as one of them may take focus.
     queueMicrotask(() => {
       if (!move) return;
-      const { focusedBefore } = move;
-      move = undefined;
       const focused = document.activeElement;
-      // The top bar's links stay, and keep the focus they had.
-      if (focused === document.body || focused === focusedBefore) {
+      // The top bar's links stay, and keep the focus they had. A screen shown
+      // again has what it had, heading included, until it has read the database.
+      // What then takes its place finds focus on `<body>`.
+      if (focused === document.body || focused === move.focusedBefore) {
         // Next.js scrolls, or goes back to where the person was.
         ref.current?.focus({ preventScroll: true });
       }
+      move.focusedBefore = null;
     });
   }, []);
 

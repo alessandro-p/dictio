@@ -2,6 +2,7 @@ import { devices, expect, test, type Page } from "@playwright/test";
 
 import { addEntry } from "./new-entry";
 import { openNewGlossary, saveGlossary } from "./new-glossary";
+import { chooseFile } from "./seed";
 
 const SCREENS = {
   phone: devices["Pixel 7"].viewport,
@@ -34,6 +35,23 @@ async function createGlossary(page: Page) {
   const sheet = await openNewGlossary(page);
   await saveGlossary(sheet, "Trip to Rome");
   await expect(title(page, "Trip to Rome")).toBeVisible();
+}
+
+/** From Settings, imports over every glossary, which gives each a new id. */
+async function replaceEveryGlossary(page: Page) {
+  await chooseFile(page, [
+    {
+      name: "Verbs",
+      firstLanguage: "it",
+      destinationLanguage: "en",
+      tint: "coral",
+      entries: [],
+    },
+  ]);
+  await button(page, "Replace everything").click();
+  await expect(
+    page.getByText("Imported 1 glossary and 0 entries."),
+  ).toBeVisible();
 }
 
 for (const [screen, viewport] of Object.entries(SCREENS)) {
@@ -157,6 +175,38 @@ test("closing a form that n opened right after a move focuses the button for it"
   await page.keyboard.press("Escape");
 
   await expect(button(page, "New entry")).toBeFocused();
+});
+
+// The hidden screen shows the glossary it had until it has read the database.
+test("focus goes to the heading that says a glossary has gone, on Back to it", async ({
+  page,
+}) => {
+  await createGlossary(page);
+  await page.getByRole("link", { name: "Settings" }).press("Enter");
+  await expectAtHeading(page, "Settings");
+  await replaceEveryGlossary(page);
+
+  await page.goBack();
+
+  await expectAtHeading(page, "This glossary isn't here");
+});
+
+test("focus goes to that heading on Back to training on a glossary that has gone", async ({
+  page,
+}) => {
+  await createGlossary(page);
+  await addEntry(page, "casa", "house");
+  await link(page, "Train Trip to Rome").press("Enter");
+  await expect(button(page, "Show translations")).toBeFocused();
+  await page.getByRole("link", { name: "Close training" }).press("Enter");
+  await expectAtHeading(page, "Trip to Rome");
+  await page.getByRole("link", { name: "Settings" }).press("Enter");
+  await expectAtHeading(page, "Settings");
+  await replaceEveryGlossary(page);
+
+  await page.evaluate(() => window.history.go(-2));
+
+  await expectAtHeading(page, "This glossary isn't here");
 });
 
 test("focus goes to the section of Settings that a link leads to", async ({
