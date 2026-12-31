@@ -21,7 +21,9 @@ async function openYourData() {
 }
 
 /** What Your data says about the last export. */
-const lastExport = () => screen.getByText(/^Last export:/).textContent;
+const lastExport = () =>
+  screen.getByText(/^Last export:/, { selector: '[role="status"]' })
+    .textContent;
 
 test("Export downloads every glossary and entry in one file, as the app orders them", async () => {
   const user = userEvent.setup();
