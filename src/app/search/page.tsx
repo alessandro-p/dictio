@@ -1,7 +1,10 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { SearchScreen } from "./search-screen";
 import { SearchSkeleton } from "./search-skeleton";
+
+export const metadata: Metadata = { title: "Search" };
 
 export default function SearchPage() {
   return (

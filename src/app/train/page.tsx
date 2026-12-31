@@ -1,7 +1,10 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { TrainScreen } from "./train-screen";
 import { TrainSkeleton } from "./train-skeleton";
+
+export const metadata: Metadata = { title: "Training" };
 
 export default function TrainPage() {
   return (

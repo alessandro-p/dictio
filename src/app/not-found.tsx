@@ -1,4 +1,8 @@
+import type { Metadata } from "next";
+
 import { ScreenNotice } from "@/components/screen-notice";
+
+export const metadata: Metadata = { title: "Page not found" };
 
 /** Next.js's own 404 page follows the device's theme, not the chosen one. */
 export default function NotFound() {

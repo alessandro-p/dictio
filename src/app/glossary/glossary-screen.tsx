@@ -14,6 +14,7 @@ import { FormSheet } from "@/components/form-sheet";
 import { GlossarySummary } from "@/components/glossary-summary";
 import { MissingGlossary } from "@/components/missing-glossary";
 import { PlusButton } from "@/components/plus-button";
+import { ScreenHeading } from "@/components/screen-heading";
 import { SettingsLink } from "@/components/settings-link";
 import { TrainButton } from "@/components/train-button";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -70,9 +71,9 @@ function StoredGlossary({ id }: { id: string }) {
     <div className="pb-20 md:pb-0">
       <header className="flex items-start gap-1">
         <BackLink />
-        <h1 className="min-w-0 py-1.5 text-2xl wrap-anywhere md:py-1 md:text-3xl">
+        <ScreenHeading className="min-w-0 py-1.5 text-2xl wrap-anywhere md:py-1 md:text-3xl">
           {glossary.name}
-        </h1>
+        </ScreenHeading>
         <Link
           href="/search"
           aria-label="Search this glossary"
