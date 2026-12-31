@@ -51,9 +51,15 @@ export function TrainingCard({
               <h2
                 id={termId}
                 {...inLanguage(glossary.firstLanguage)}
-                // text-3xl, unless larger text on a phone would leave a line
-                // fewer than about twelve letters.
-                className="text-[clamp(1.125rem,14cqi,1.875rem)] leading-[1.2] wrap-anywhere"
+                // text-3xl, or as much of it as fits the longest word on a line
+                // of a phone with larger text. A long word stops shrinking where
+                // a line holds about twelve letters, and breaks.
+                className="text-[length:min(1.875rem,max(1.125rem,14cqi,100cqi/var(--longest-word)))] leading-[1.2] wrap-anywhere"
+                style={
+                  {
+                    "--longest-word": longestWordEms(entry.term),
+                  } as React.CSSProperties
+                }
               >
                 {entry.term}
               </h2>
@@ -111,6 +117,26 @@ export function TrainingCard({
       </div>
     </div>
   );
+}
+
+/** Letters as wide as they are tall. */
+const SQUARE_LETTER =
+  /[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Hangul}]/u;
+
+/**
+ * About how many ems wide the term's longest word is. CSS can't measure it, so
+ * other letters are taken to be a little wider than most are.
+ */
+function longestWordEms(term: string) {
+  const widths = term
+    .split(/\s+/)
+    .map((word) =>
+      Array.from(word).reduce(
+        (ems, letter) => ems + (SQUARE_LETTER.test(letter) ? 1 : 0.65),
+        0,
+      ),
+    );
+  return Math.max(...widths);
 }
 
 /**

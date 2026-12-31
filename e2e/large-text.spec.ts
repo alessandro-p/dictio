@@ -220,6 +220,34 @@ test("text at 200% leaves every control whole and no title's words broken", asyn
   expect(hiddenWidth, "what the filter cuts off").toBe(0);
 });
 
+test("with text at 200%, a short term doubles and no term is broken", async ({
+  page,
+}) => {
+  await setTextSize(page, 200);
+  await importGlossaries(page);
+  await page.goto("/");
+  await page.getByRole("link", { name: "Italian basics", exact: true }).click();
+  // Home, which this leaves, has a link with the same name.
+  await expect(
+    page.getByRole("button", { name: "Delete arrivederci" }),
+  ).toBeVisible();
+  await page.getByRole("link", { name: "Train Italian basics" }).click();
+
+  const reveal = page.getByRole("button", { name: "Show translations" });
+  // The cards come in any order.
+  for (let card = 1; card <= 3; card++) {
+    await expect(reveal).toBeVisible();
+    const term = page.getByRole("heading", { level: 2 });
+    expect(await layoutProblems(page)).toEqual([]);
+    if ((await term.textContent()) === "casa") {
+      // Twice its size at the normal text size.
+      await expect(term).toHaveCSS("font-size", "60px");
+    }
+    await reveal.click();
+    await page.getByRole("button", { name: "I knew it" }).press("Enter");
+  }
+});
+
 test("with text at 200%, focus moving through the cards is never behind the Undo bar", async ({
   page,
 }) => {
