@@ -116,6 +116,62 @@ test("closing an entry's edit form keeps the scroll position, and gives Edit foc
   await expect.poll(() => scrollTop(page)).toBe(position);
 });
 
+/** Renames an entry by its card, and waits for its form to close. */
+async function renameEntry(page: Page, from: string, to: string) {
+  await page.getByRole("button", { name: `Edit ${from}` }).click();
+  const sheet = page.getByRole("dialog", { name: "Edit entry" });
+  await sheet.getByLabel("Term", { exact: true }).fill(to);
+  await sheet.getByRole("button", { name: "Save" }).click();
+  await expect(sheet).toBeHidden();
+  await expect(page.getByRole("button", { name: `Edit ${from}` })).toBeHidden();
+}
+
+for (const [screen, viewport] of Object.entries({
+  phone: devices["Pixel 7"].viewport,
+  wide: devices["Desktop Chrome"].viewport,
+})) {
+  test.describe(`after an edit that moves a card, on a ${screen} screen`, () => {
+    test.use({ viewport });
+
+    test("focus goes along within the loaded cards, and to New entry from past them, without a scroll", async ({
+      page,
+    }) => {
+      await openLargeGlossary(page, 200);
+      await term(page, 20).scrollIntoViewIfNeeded();
+      const position = await scrollTop(page);
+      expect(position).toBeGreaterThan(1000);
+
+      await renameEntry(page, "term 020", "term 022b");
+      await expect(
+        page.getByRole("button", { name: "Edit term 022b" }),
+      ).toBeFocused();
+      await expect.poll(() => scrollTop(page)).toBe(position);
+
+      await renameEntry(page, "term 021", "zebra");
+      await expect(
+        page.getByRole("button", { name: "New entry" }),
+      ).toBeFocused();
+      await expect.poll(() => scrollTop(page)).toBe(position);
+    });
+
+    test("focus goes to the search field when the card moves past the loaded results, without a scroll", async ({
+      page,
+    }) => {
+      await openLargeGlossary(page, 200);
+      await page.getByRole("link", { name: "Search this glossary" }).click();
+      await expect(page.getByText("200 entries found")).toBeAttached();
+      const edit = page.getByRole("button", { name: "Edit term 020" });
+      await edit.scrollIntoViewIfNeeded();
+      const position = await scrollTop(page);
+      expect(position).toBeGreaterThan(1000);
+
+      await renameEntry(page, "term 020", "zebra");
+      await expect(page.getByRole("searchbox")).toBeFocused();
+      await expect.poll(() => scrollTop(page)).toBe(position);
+    });
+  });
+}
+
 test("a term that exists leads from home to its entry's edit form, and Back leads home", async ({
   page,
 }) => {

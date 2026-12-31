@@ -24,6 +24,7 @@ import { openSheet } from "@/lib/sheet-url";
 import { useEntries, useGlossary } from "@/lib/storage";
 import { useCardFocusAfterUndo } from "@/lib/use-card-focus-after-undo";
 import { useEditButtons } from "@/lib/use-edit-buttons";
+import { useFocusAfterEdit } from "@/lib/use-focus-after-edit";
 import { useNewEntryShortcut } from "@/lib/use-shortcut";
 import { useIsWideScreen } from "@/lib/use-wide-screen";
 
@@ -54,6 +55,10 @@ function StoredGlossary({ id }: { id: string }) {
   useCardFocusAfterUndo({
     entries,
     canList: (entry) => entry.glossaryId === id,
+    findEditButton: editButtons.find,
+    findFallback: () => addRef.current,
+  });
+  const findEditOpener = useFocusAfterEdit({
     findEditButton: editButtons.find,
     findFallback: () => addRef.current,
   });
@@ -124,8 +129,7 @@ function StoredGlossary({ id }: { id: string }) {
         findGlossary={({ glossaryId }) =>
           glossaryId === id ? glossary : undefined
         }
-        // An entry further down the list than the cards go has no button yet.
-        findOpener={(id) => editButtons.find(id) ?? addRef.current}
+        findOpener={findEditOpener}
       />
       {entries.length === 0 ? (
         <div className="flex flex-col gap-3 px-6 py-16 text-center">

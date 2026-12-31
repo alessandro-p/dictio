@@ -28,6 +28,7 @@ import {
 } from "@/lib/storage";
 import { useFocusAfterUndo } from "@/lib/undo";
 import { useEditButtons } from "@/lib/use-edit-buttons";
+import { useFocusAfterEdit } from "@/lib/use-focus-after-edit";
 import { useShortcut } from "@/lib/use-shortcut";
 
 import { FilterPicker } from "./filter-picker";
@@ -58,8 +59,6 @@ function OpenSearch() {
     search?.glossaries.has(filters.glossaryId) !== false;
   const label = isInGlossary ? "Search this glossary" : "Search every glossary";
   const editButtons = useEditButtons();
-  /** The button that got focus when the last edit form closed. */
-  const lastOpener = useRef<HTMLButtonElement>(null);
 
   useEffect(clearSearchStart, []);
 
@@ -86,14 +85,11 @@ function OpenSearch() {
   });
 
   // After an edit the entry may no longer match, or not be among the first
-  // cards. Its card then takes the focus it was given with it.
-  useEffect(() => {
-    if (lastOpener.current?.isConnected !== false) return;
-    lastOpener.current = null;
-    if (document.activeElement === document.body) {
-      fieldRef.current?.focus({ preventScroll: true });
-    }
-  }, [search]);
+  // cards.
+  const findEditOpener = useFocusAfterEdit({
+    findEditButton: editButtons.find,
+    findFallback: () => fieldRef.current,
+  });
 
   return (
     <div className="pb-20 md:pb-0">
@@ -149,10 +145,7 @@ function OpenSearch() {
         <EditEntry
           entries={search.entries}
           findGlossary={({ glossaryId }) => search.glossaries.get(glossaryId)}
-          findOpener={(id) => {
-            lastOpener.current = editButtons.find(id);
-            return lastOpener.current ?? fieldRef.current;
-          }}
+          findOpener={findEditOpener}
         />
       )}
       <div role="status">
