@@ -44,7 +44,7 @@ function isDialogOpen() {
  */
 export function useNewEntryShortcut(
   buttonRef: React.RefObject<HTMLElement | null>,
-  { isEnabled = true } = {},
+  { isEnabled }: { isEnabled: boolean },
 ) {
   const focusedBefore = useRef<Element>(null);
 
