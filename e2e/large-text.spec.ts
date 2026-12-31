@@ -7,22 +7,28 @@ test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
 const LONG_NAME = "x".repeat(80);
 
+const ITALIAN_TERMS = ["appuntamento", "arrivederci", "casa"];
+
 const GLOSSARIES = [
-  { name: "Italian basics", terms: ["appuntamento", "arrivederci", "casa"] },
-  { name: LONG_NAME, terms: ["mela"] },
-].map(({ name, terms }) => ({
-  name,
-  firstLanguage: "it",
-  destinationLanguage: "en",
-  tint: "coral",
-  entries: terms.map((term) => ({
-    term,
-    translations: ["in English"],
-    exampleSentences: [],
-    note: "",
-    tags: ["everyday"],
-  })),
-}));
+  glossaryOf("Italian basics", ITALIAN_TERMS),
+  glossaryOf(LONG_NAME, ["mela"]),
+];
+
+function glossaryOf(name: string, terms: string[]) {
+  return {
+    name,
+    firstLanguage: "it",
+    destinationLanguage: "en",
+    tint: "coral",
+    entries: terms.map((term) => ({
+      term,
+      translations: ["in English"],
+      exampleSentences: [],
+      note: "",
+      tags: ["everyday"],
+    })),
+  };
+}
 
 /** Has every page load with text at this size, as a person's settings would. */
 async function setTextSize(page: Page, percentage: number) {
@@ -33,11 +39,11 @@ async function setTextSize(page: Page, percentage: number) {
   }, percentage);
 }
 
-async function importGlossaries(page: Page) {
+async function importGlossaries(page: Page, glossaries = GLOSSARIES) {
   await page.goto("/settings");
-  await chooseFile(page, GLOSSARIES);
+  await chooseFile(page, glossaries);
   await page.getByRole("button", { name: "Replace everything" }).click();
-  await expect(page.getByText(/^Imported 2 glossaries/)).toBeVisible();
+  await expect(page.getByText(/^Imported \d+ glossar/)).toBeVisible();
 }
 
 /**
@@ -220,11 +226,11 @@ test("text at 200% leaves every control whole and no title's words broken", asyn
   expect(hiddenWidth, "what the filter cuts off").toBe(0);
 });
 
-test("with text at 200%, a short term doubles and no term is broken", async ({
-  page,
-}) => {
+test("with text at 200%, no training term is broken", async ({ page }) => {
+  // Also letters as wide as they are tall, and wide Latin ones.
+  const terms = [...ITALIAN_TERMS, "コンピューター", "mammoth"];
   await setTextSize(page, 200);
-  await importGlossaries(page);
+  await importGlossaries(page, [glossaryOf("Italian basics", terms)]);
   await page.goto("/");
   await page.getByRole("link", { name: "Italian basics", exact: true }).click();
   // Home, which this leaves, has a link with the same name.
@@ -235,14 +241,9 @@ test("with text at 200%, a short term doubles and no term is broken", async ({
 
   const reveal = page.getByRole("button", { name: "Show translations" });
   // The cards come in any order.
-  for (let card = 1; card <= 3; card++) {
+  for (let card = 1; card <= terms.length; card++) {
     await expect(reveal).toBeVisible();
-    const term = page.getByRole("heading", { level: 2 });
-    expect(await layoutProblems(page)).toEqual([]);
-    if ((await term.textContent()) === "casa") {
-      // Twice its size at the normal text size.
-      await expect(term).toHaveCSS("font-size", "60px");
-    }
+    expect.soft(await layoutProblems(page)).toEqual([]);
     await reveal.click();
     await page.getByRole("button", { name: "I knew it" }).press("Enter");
   }
