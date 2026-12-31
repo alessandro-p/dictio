@@ -10,13 +10,15 @@ export function useGlossaryId(): string | undefined {
 }
 
 /**
- * The glossary that the glossary screen is about, also while it is hidden.
+ * The glossary that the screen at this path is about, also while it is hidden.
  * Next.js keeps it mounted once the person has left, when the URL is already
- * another screen's. Following that URL would lose their place in the list.
+ * another screen's. Following that URL would lose what they did there.
  */
-export function useGlossaryScreenId(): string | undefined {
+export function useScreenGlossaryId(
+  path: "/glossary" | "/train",
+): string | undefined {
   const urlId = useGlossaryId();
-  const isOnScreen = usePathname() === "/glossary";
+  const isOnScreen = usePathname() === path;
   const [lastId, setLastId] = useState(urlId);
   if (isOnScreen && urlId !== lastId) setLastId(urlId);
   return isOnScreen ? urlId : lastId;

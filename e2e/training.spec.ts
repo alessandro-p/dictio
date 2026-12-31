@@ -140,6 +140,102 @@ test("Back to the end screen keeps the result, and leaves focus alone", async ({
   await expect(retry).not.toBeFocused();
 });
 
+test("Back then Forward finds a session started from home as it was", async ({
+  page,
+}) => {
+  const terms = ["casa", "mela", "pane", "vino"];
+  await openGlossary(page, terms);
+  await page.goto("/");
+  await train(page).click();
+  for (let card = 1; card <= 3; card++) {
+    await button(page, "Show translations").click();
+    await button(page, "I didn't").click();
+  }
+  const term = page.getByRole("heading", { level: 2 });
+  await expect(button(page, "Show translations")).toBeFocused();
+  const last = await term.innerText();
+
+  await page.goBack();
+  await expect(train(page)).toBeVisible();
+  await page.goForward();
+
+  await expect(term).toHaveText(last);
+  await button(page, "Show translations").click();
+  await button(page, "I knew it").click();
+  await expect(
+    page.getByRole("heading", { name: "You knew 1 of 4" }),
+  ).toBeVisible();
+});
+
+test("Back then Forward finds the end screen of a session started from home", async ({
+  page,
+}) => {
+  await openGlossary(page, ["casa"]);
+  await page.goto("/");
+  await train(page).click();
+  await button(page, "Show translations").click();
+  await button(page, "I didn't").click();
+  const score = page.getByRole("heading", { name: "You knew 0 of 1" });
+  await expect(score).toBeVisible();
+
+  await page.goBack();
+  await expect(train(page)).toBeVisible();
+  await page.goForward();
+
+  await expect(score).toBeVisible();
+  await expect(button(page, "Edit casa")).toBeVisible();
+});
+
+test("Train on home starts a new session, for the same or another glossary", async ({
+  page,
+}) => {
+  await openGlossary(page, ["casa", "mela"]);
+  await page.goto("/");
+  await createGlossary(page, "Trip to Paris");
+  await addEntry(page, "maison", "in English");
+  await page.getByRole("link", { name: "Back to your glossaries" }).click();
+  const score = (text: string) => page.getByRole("heading", { name: text });
+  const term = (name: string) => page.getByRole("heading", { level: 2, name });
+
+  await train(page).click();
+  await button(page, "Show translations").click();
+  await button(page, "I didn't").click();
+  await expect(button(page, "Show translations")).toBeFocused();
+  await page.goBack();
+  await train(page).click();
+  await button(page, "End session").click();
+  await expect(score("You knew 0 of 0")).toBeVisible();
+
+  await page.goBack();
+  await page.getByRole("link", { name: "Train Trip to Paris" }).click();
+  await expect(term("maison")).toBeVisible();
+});
+
+for (const { link, search } of [
+  { link: "without an id", search: "" },
+  { link: "with an invalid id", search: "?id=nope" },
+]) {
+  test(`a training link ${link} shows no session, also right after one`, async ({
+    page,
+  }) => {
+    await openGlossary(page, ["casa"]);
+    await page.goto("/");
+    await train(page).click();
+    await expect(button(page, "Show translations")).toBeVisible();
+
+    // Next.js follows it as it does a link, without loading the page anew.
+    await page.evaluate(
+      (url) => window.history.pushState(null, "", url),
+      `/train${search}`,
+    );
+
+    await expect(
+      page.getByRole("heading", { name: "This glossary isn't here" }),
+    ).toBeVisible();
+    await expect(button(page, "Show translations")).toBeHidden();
+  });
+}
+
 test("closing or going forward to a missed entry's form keeps the session", async ({
   page,
 }) => {
