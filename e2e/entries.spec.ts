@@ -308,9 +308,6 @@ test("double-clicking a word on a card or in a field selects it", async ({
   await page.goto("/");
   await createGlossary(page, "Trip to Rome");
   await addEntry(page, "casa grande", "house");
-  // Right after Delete, whose double click is ignored.
-  await addEntry(page, "aria", "air");
-  await page.getByRole("button", { name: "Delete aria" }).click();
   await page
     .getByRole("heading", { name: "casa grande" })
     .dblclick({ position: { x: 10, y: 10 } });

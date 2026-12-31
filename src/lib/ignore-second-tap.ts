@@ -58,7 +58,7 @@ if (typeof window !== "undefined") {
 export function ignoreSecondTap(act: () => void) {
   return (event: React.MouseEvent) => {
     if (event.nativeEvent === secondTap) return;
-    if (event.detail > 0) isActedOn = true;
+    isActedOn = true;
     act();
   };
 }
