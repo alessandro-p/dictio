@@ -293,7 +293,9 @@ test.describe("on a phone", () => {
 
     await expect(sheet).toBeHidden();
     await expect(page).toHaveURL("/");
-    await expect(page.getByText("2 entries")).toBeVisible();
+    await expect(
+      page.getByRole("listitem").getByText("2 entries"),
+    ).toBeVisible();
     await expect(
       page.getByRole("button", { name: "Add", exact: true }),
     ).toBeFocused();

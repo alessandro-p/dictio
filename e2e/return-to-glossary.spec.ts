@@ -216,7 +216,7 @@ test("entries edited and deleted from search have changed on return", async ({
   );
   await expect(heading(page, term(122))).toBeVisible();
   await expect(heading(page, term(121))).toHaveCount(0);
-  await expect(page.getByText("199 entries")).toBeVisible();
+  await expect(page.getByRole("main").getByText("199 entries")).toBeVisible();
 });
 
 test("a glossary renamed in another tab has its new name on return", async ({
