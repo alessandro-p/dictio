@@ -17,7 +17,7 @@ import { PlusButton } from "@/components/plus-button";
 import { SettingsLink } from "@/components/settings-link";
 import { TrainButton } from "@/components/train-button";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { useGlossaryId } from "@/lib/glossary-url";
+import { useGlossaryScreenId } from "@/lib/glossary-url";
 import { startSearchIn } from "@/lib/search-start";
 import { openSheet } from "@/lib/sheet-url";
 import { useEntries, useGlossary } from "@/lib/storage";
@@ -32,8 +32,10 @@ import { GlossarySkeleton } from "./glossary-skeleton";
 export function GlossaryScreen() {
   use(browser("Glossaries are stored in this browser's IndexedDB."));
 
-  const id = useGlossaryId();
-  return id === undefined ? <MissingGlossary /> : <StoredGlossary id={id} />;
+  const id = useGlossaryScreenId();
+  if (id === undefined) return <MissingGlossary />;
+  // By id, for another glossary to start with nothing of the last one's.
+  return <StoredGlossary key={id} id={id} />;
 }
 
 function StoredGlossary({ id }: { id: string }) {

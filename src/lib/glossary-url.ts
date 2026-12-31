@@ -1,4 +1,5 @@
-import { useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
+import { useState } from "react";
 import { z } from "zod";
 
 const glossaryIdSchema = z.uuid();
@@ -6,6 +7,19 @@ const glossaryIdSchema = z.uuid();
 /** The glossary the URL is about. Undefined when it names none by an id. */
 export function useGlossaryId(): string | undefined {
   return glossaryIdSchema.safeParse(useSearchParams().get("id")).data;
+}
+
+/**
+ * The glossary that the glossary screen is about, also while it is hidden.
+ * Next.js keeps it mounted once the person has left, when the URL is already
+ * another screen's. Following that URL would lose their place in the list.
+ */
+export function useGlossaryScreenId(): string | undefined {
+  const urlId = useGlossaryId();
+  const isOnScreen = usePathname() === "/glossary";
+  const [lastId, setLastId] = useState(urlId);
+  if (isOnScreen && urlId !== lastId) setLastId(urlId);
+  return isOnScreen ? urlId : lastId;
 }
 
 /** Where an entry's edit form opens over its glossary. */
