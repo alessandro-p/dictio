@@ -127,6 +127,8 @@ for (const [screen, viewport] of Object.entries(SCREENS)) {
 
         await followLink(page, link);
         await expect(arrived(page)).toBeVisible();
+        // The hidden screen has to follow the URL first, for Back to test that.
+        await page.waitForTimeout(300);
         await page.goBack();
 
         await expectSamePlace(page, place);
