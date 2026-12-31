@@ -12,7 +12,11 @@ import { entryCountText } from "@/components/glossary-summary";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { searchEntries } from "@/lib/search";
-import { clearSearchStart, searchStartGlossaryId } from "@/lib/search-start";
+import {
+  clearSearchStart,
+  searchStartGlossaryId,
+  useSearchRestarts,
+} from "@/lib/search-start";
 import {
   compareEntries,
   passesFilters,
@@ -23,6 +27,7 @@ import {
 } from "@/lib/storage";
 import { useFocusAfterUndo } from "@/lib/undo";
 import { useEditButtons } from "@/lib/use-edit-buttons";
+import { useShortcut } from "@/lib/use-shortcut";
 
 import { FilterPicker } from "./filter-picker";
 
@@ -30,8 +35,11 @@ export function SearchScreen() {
   use(browser("Entries are stored in this browser's IndexedDB."));
 
   // Next.js keeps the screen after the person leaves it. Coming back finds the
-  // search as it was, while opening search anew starts a new one.
-  return <OpenSearch key={useRouter().bfcacheId} />;
+  // search as it was, while opening search anew starts a new one. Opening it
+  // from itself leaves the id as it was, so that is counted apart.
+  const { bfcacheId } = useRouter();
+  const restarts = useSearchRestarts();
+  return <OpenSearch key={`${bfcacheId} ${restarts}`} />;
 }
 
 function OpenSearch() {
@@ -53,6 +61,8 @@ function OpenSearch() {
   const lastOpener = useRef<HTMLButtonElement>(null);
 
   useEffect(clearSearchStart, []);
+
+  useShortcut("/", () => fieldRef.current?.focus());
 
   useEffect(() => {
     // Effects run again on coming back, when focus would bring up the keyboard
@@ -85,7 +95,7 @@ function OpenSearch() {
   }, [search]);
 
   return (
-    <div className="pb-20">
+    <div className="pb-20 md:pb-0">
       <h1 className="sr-only">{label}</h1>
       <search className="flex items-center gap-1">
         <BackLink />

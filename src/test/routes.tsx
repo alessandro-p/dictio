@@ -4,7 +4,7 @@ import { usePathname } from "@/test/navigation";
 
 /**
  * Opens dictio at a URL and follows its links between routes, showing each
- * route's page, with the layout's Undo bar after it.
+ * route's page between the layout's top bar and its Undo bar.
  */
 export async function openRoute(url: string) {
   history.replaceState(null, "", url);
@@ -14,6 +14,7 @@ export async function openRoute(url: string) {
   const { default: SearchPage } = await import("@/app/search/page");
   const { default: SettingsPage } = await import("@/app/settings/page");
   const { default: TrainPage } = await import("@/app/train/page");
+  const { TopBar } = await import("@/components/top-bar");
   const { UndoBar } = await import("@/components/undo-bar");
 
   function Page() {
@@ -30,8 +31,11 @@ export async function openRoute(url: string) {
         return <Home />;
     }
   }
+  // CSS hides it on a phone, which jsdom doesn't load.
+  const { isWideScreen } = await import("@/lib/use-wide-screen");
   return render(
     <>
+      {isWideScreen() && <TopBar />}
       <Page />
       <UndoBar />
     </>,

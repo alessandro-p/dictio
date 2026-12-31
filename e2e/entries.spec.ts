@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { devices, expect, test, type Page } from "@playwright/test";
 
 import {
   addEntry,
@@ -89,36 +89,6 @@ test("scrolling a large glossary to the end shows every entry", async ({
   await expect(term(page, 120)).toBeInViewport();
 });
 
-test("opening and closing a sheet keeps the scroll position", async ({
-  page,
-}) => {
-  await openLargeGlossary(page, 120);
-  await term(page, 45).scrollIntoViewIfNeeded();
-  await expect(page.getByRole("listitem")).toHaveCount(100);
-  await term(page, 80).scrollIntoViewIfNeeded();
-  const position = await scrollTop(page);
-  expect(position).toBeGreaterThan(1000);
-
-  const sheet = await openNewEntry(page);
-  await expect(sheet).toBeVisible();
-  await expect(term(page, 80)).toBeInViewport();
-  await page.keyboard.press("Escape");
-  await expect(sheet).toBeHidden();
-  await expect.poll(() => scrollTop(page)).toBe(position);
-
-  await openNewEntry(page);
-  await page.goBack();
-  await expect(sheet).toBeHidden();
-  await expect.poll(() => scrollTop(page)).toBe(position);
-
-  await addEntry(page, "zucca", "pumpkin");
-  await expect(sheet).toBeHidden();
-  await expect(page.getByText("121 entries")).toBeAttached();
-  // Long enough for a late scroll, if there were one.
-  await page.waitForTimeout(300);
-  expect(await scrollTop(page)).toBe(position);
-});
-
 test("closing an entry's edit form keeps the scroll position, and gives Edit focus back", async ({
   page,
 }) => {
@@ -143,32 +113,6 @@ test("closing an entry's edit form keeps the scroll position, and gives Edit foc
   await expect(page.getByText("Changed")).toBeVisible();
   await expect(edit).toBeFocused();
   await expect.poll(() => scrollTop(page)).toBe(position);
-});
-
-// The menu gives focus back to + as it closes, just as the sheet takes it.
-test("New entry from home's menu takes focus, and adds to the glossary used last", async ({
-  page,
-}) => {
-  await page.goto("/");
-  await createGlossary(page, "Trip to Rome");
-  await addEntry(page, "casa", "house");
-  await expect(page.getByRole("heading", { name: "casa" })).toBeVisible();
-  await page.getByRole("link", { name: "Back to your glossaries" }).click();
-
-  const sheet = await openNewEntryFromHome(page);
-  const picker = sheet.getByLabel("Glossary");
-  await expect(picker).toBeFocused();
-  await expect(picker.locator("option:checked")).toHaveText("Trip to Rome");
-  await expect(page.getByRole("menu")).toBeHidden();
-  await expect(picker).toBeFocused();
-  await saveEntry(sheet, "mela", "apple");
-
-  await expect(sheet).toBeHidden();
-  await expect(page).toHaveURL("/");
-  await expect(page.getByText("2 entries")).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: "Add", exact: true }),
-  ).toBeFocused();
 });
 
 test("a term that exists leads from home to its entry's edit form, and Back leads home", async ({
@@ -219,33 +163,6 @@ test("in its glossary, a term that exists leads to its edit form in one history 
   await expect(page).toHaveURL(glossaryUrl);
   await page.goBack();
   await expect(page).toHaveURL("/");
-});
-
-test("the Undo bar stays while going home, and Undo gives focus back", async ({
-  page,
-}) => {
-  await page.goto("/");
-  await createGlossary(page, "Trip to Rome");
-  await addEntry(page, "casa", "house");
-  const undo = page.getByRole("button", { name: "Undo" });
-  await page.getByRole("button", { name: "Delete casa" }).click();
-  await expect(page.getByText("No entries yet")).toBeVisible();
-  await expect(undo).toBeFocused();
-  await page.keyboard.press("Enter");
-  await expect(page.getByRole("button", { name: "Edit casa" })).toBeFocused();
-
-  await page.getByRole("button", { name: "Delete casa" }).click();
-  await page.getByRole("link", { name: "Back to your glossaries" }).click();
-  // By role, as the glossary's own count is still on the page, hidden.
-  const glossary = page.getByRole("listitem");
-  await expect(glossary.getByText("0 entries")).toBeVisible();
-  await undo.click();
-
-  await expect(glossary.getByText("1 entry")).toBeVisible();
-  await expect(undo).toBeHidden();
-  await expect(
-    page.getByRole("button", { name: "Add", exact: true }),
-  ).toBeFocused();
 });
 
 test("focus moving through the cards is never behind the Undo bar", async ({
@@ -319,4 +236,92 @@ test("double-clicking a word on a card or in a field selects it", async ({
     .getByLabel("Term", { exact: true })
     .dblclick({ position: { x: 20, y: 20 } });
   expect((await selection())?.trim()).toBe("casa");
+});
+
+// They go by the + button, which only a phone has.
+test.describe("on a phone", () => {
+  test.use({ viewport: devices["Pixel 7"].viewport });
+
+  test("opening and closing a sheet keeps the scroll position", async ({
+    page,
+  }) => {
+    await openLargeGlossary(page, 120);
+    await term(page, 45).scrollIntoViewIfNeeded();
+    await expect(page.getByRole("listitem")).toHaveCount(100);
+    await term(page, 80).scrollIntoViewIfNeeded();
+    const position = await scrollTop(page);
+    expect(position).toBeGreaterThan(1000);
+
+    const sheet = await openNewEntry(page);
+    await expect(sheet).toBeVisible();
+    await expect(term(page, 80)).toBeInViewport();
+    await page.keyboard.press("Escape");
+    await expect(sheet).toBeHidden();
+    await expect.poll(() => scrollTop(page)).toBe(position);
+
+    await openNewEntry(page);
+    await page.goBack();
+    await expect(sheet).toBeHidden();
+    await expect.poll(() => scrollTop(page)).toBe(position);
+
+    await addEntry(page, "zucca", "pumpkin");
+    await expect(sheet).toBeHidden();
+    await expect(page.getByText("121 entries")).toBeAttached();
+    // Long enough for a late scroll, if there were one.
+    await page.waitForTimeout(300);
+    expect(await scrollTop(page)).toBe(position);
+  });
+
+  // The menu gives focus back to + as it closes, just as the sheet takes it.
+  test("New entry from home's menu takes focus, and adds to the glossary used last", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await createGlossary(page, "Trip to Rome");
+    await addEntry(page, "casa", "house");
+    await expect(page.getByRole("heading", { name: "casa" })).toBeVisible();
+    await page.getByRole("link", { name: "Back to your glossaries" }).click();
+
+    const sheet = await openNewEntryFromHome(page);
+    const picker = sheet.getByLabel("Glossary");
+    await expect(picker).toBeFocused();
+    await expect(picker.locator("option:checked")).toHaveText("Trip to Rome");
+    await expect(page.getByRole("menu")).toBeHidden();
+    await expect(picker).toBeFocused();
+    await saveEntry(sheet, "mela", "apple");
+
+    await expect(sheet).toBeHidden();
+    await expect(page).toHaveURL("/");
+    await expect(page.getByText("2 entries")).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Add", exact: true }),
+    ).toBeFocused();
+  });
+
+  test("the Undo bar stays while going home, and Undo gives focus back", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await createGlossary(page, "Trip to Rome");
+    await addEntry(page, "casa", "house");
+    const undo = page.getByRole("button", { name: "Undo" });
+    await page.getByRole("button", { name: "Delete casa" }).click();
+    await expect(page.getByText("No entries yet")).toBeVisible();
+    await expect(undo).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("button", { name: "Edit casa" })).toBeFocused();
+
+    await page.getByRole("button", { name: "Delete casa" }).click();
+    await page.getByRole("link", { name: "Back to your glossaries" }).click();
+    // By role, as the glossary's own count is still on the page, hidden.
+    const glossary = page.getByRole("listitem");
+    await expect(glossary.getByText("0 entries")).toBeVisible();
+    await undo.click();
+
+    await expect(glossary.getByText("1 entry")).toBeVisible();
+    await expect(undo).toBeHidden();
+    await expect(
+      page.getByRole("button", { name: "Add", exact: true }),
+    ).toBeFocused();
+  });
 });

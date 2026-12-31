@@ -1,6 +1,6 @@
 "use client";
 
-import { EllipsisIcon, SearchIcon } from "lucide-react";
+import { EllipsisIcon, PlusIcon, SearchIcon } from "lucide-react";
 import Link from "next/link";
 import { use, useRef, useTransition } from "react";
 import { browser } from "react-dom";
@@ -23,6 +23,8 @@ import { openSheet } from "@/lib/sheet-url";
 import { useEntries, useGlossary } from "@/lib/storage";
 import { useCardFocusAfterUndo } from "@/lib/use-card-focus-after-undo";
 import { useEditButtons } from "@/lib/use-edit-buttons";
+import { useNewEntryShortcut } from "@/lib/use-shortcut";
+import { useIsWideScreen } from "@/lib/use-wide-screen";
 
 import { GlossarySettings } from "./glossary-settings";
 import { GlossarySkeleton } from "./glossary-skeleton";
@@ -36,7 +38,9 @@ export function GlossaryScreen() {
 
 function StoredGlossary({ id }: { id: string }) {
   const settingsRef = useRef<HTMLButtonElement>(null);
-  const plusRef = useRef<HTMLButtonElement>(null);
+  /** The + button, or what a wide screen has in its place. */
+  const addRef = useRef<HTMLButtonElement>(null);
+  const isWide = useIsWideScreen();
   const editButtons = useEditButtons();
   // Held here because the settings go as soon as the glossary does.
   const [isDeleting, startDeleting] = useTransition();
@@ -47,7 +51,10 @@ function StoredGlossary({ id }: { id: string }) {
     entries,
     canList: (entry) => entry.glossaryId === id,
     findEditButton: editButtons.find,
-    findFallback: () => plusRef.current,
+    findFallback: () => addRef.current,
+  });
+  const findNewEntryOpener = useNewEntryShortcut(addRef, {
+    isEnabled: Boolean(glossary && entries),
   });
 
   if (glossary === undefined || !entries) return <GlossarySkeleton />;
@@ -57,10 +64,10 @@ function StoredGlossary({ id }: { id: string }) {
   }
 
   return (
-    <div className="pb-20">
+    <div className="pb-20 md:pb-0">
       <header className="flex items-start gap-1">
         <BackLink />
-        <h1 className="min-w-0 py-1.5 text-2xl wrap-anywhere">
+        <h1 className="min-w-0 py-1.5 text-2xl wrap-anywhere md:py-1 md:text-3xl">
           {glossary.name}
         </h1>
         <Link
@@ -75,7 +82,7 @@ function StoredGlossary({ id }: { id: string }) {
         >
           <SearchIcon className="size-5" />
         </Link>
-        <SettingsLink />
+        <SettingsLink className="md:hidden" />
         <Button
           ref={settingsRef}
           variant="ghost"
@@ -91,7 +98,18 @@ function StoredGlossary({ id }: { id: string }) {
         <p className="text-sm text-muted-foreground">
           <GlossarySummary glossary={glossary} />
         </p>
-        <TrainButton glossary={glossary} />
+        <div className="flex gap-2">
+          <TrainButton
+            glossary={glossary}
+            variant={isWide ? "outline" : "default"}
+          />
+          {isWide && (
+            <Button ref={addRef} onClick={() => openSheet("new-entry")}>
+              <PlusIcon />
+              New entry
+            </Button>
+          )}
+        </div>
       </div>
       <EditEntry
         entries={entries}
@@ -99,17 +117,18 @@ function StoredGlossary({ id }: { id: string }) {
           glossaryId === id ? glossary : undefined
         }
         // An entry further down the list than the cards go has no button yet.
-        findOpener={(id) => editButtons.find(id) ?? plusRef.current}
+        findOpener={(id) => editButtons.find(id) ?? addRef.current}
       />
       {entries.length === 0 ? (
         <div className="flex flex-col gap-3 px-6 py-16 text-center">
           <p className="text-lg">No entries yet</p>
           <p className="text-muted-foreground">
-            Tap + below to add a term with its translation.
+            {isWide ? "Use New entry" : "Tap + below"} to add a term with its
+            translation.
           </p>
         </div>
       ) : (
-        <div className="mt-6">
+        <div className="mt-6 md:mx-auto md:max-w-2xl">
           <EntryList entries={entries}>
             {(entry) => (
               <EntryCard
@@ -132,12 +151,14 @@ function StoredGlossary({ id }: { id: string }) {
           startDeleting={startDeleting}
         />
       </FormSheet>
-      <PlusButton
-        ref={plusRef}
-        label="New entry"
-        onClick={() => openSheet("new-entry")}
-      />
-      <FormSheet name="new-entry" title="New entry" opener={plusRef}>
+      {!isWide && (
+        <PlusButton
+          ref={addRef}
+          label="New entry"
+          onClick={() => openSheet("new-entry")}
+        />
+      )}
+      <FormSheet name="new-entry" title="New entry" opener={findNewEntryOpener}>
         <EntryForm sheet="new-entry" glossary={glossary} />
       </FormSheet>
     </div>

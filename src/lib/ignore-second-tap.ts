@@ -51,6 +51,14 @@ if (typeof window !== "undefined") {
 }
 
 /**
+ * Whether an event is the second tap of a double tap, or a later one, for what
+ * is only told of a click, such as a dialog about a press outside it.
+ */
+export function isSecondTap(event: Event) {
+  return event === secondTap;
+}
+
+/**
  * A click handler for a press that moves what is under the finger, or that
  * mustn't be made twice. The second tap of a double tap doesn't make it, and
  * after it goes nowhere, whatever it lands on.

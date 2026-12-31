@@ -31,6 +31,9 @@ function SheetOverlay({ className, ...props }: SheetPrimitive.Backdrop.Props) {
         "fixed inset-0 z-50 bg-black/10 transition-opacity duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0 supports-backdrop-filter:backdrop-blur-xs",
         className,
       )}
+      // A press outside the sheet leaves focus in it, so that what is typed
+      // next isn't lost when the press doesn't close it.
+      onMouseDown={(event) => event.preventDefault()}
       {...props}
     />
   );
