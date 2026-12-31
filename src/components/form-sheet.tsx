@@ -6,6 +6,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { isSecondTap } from "@/lib/ignore-second-tap";
 import { closeSheet, useOpenSheet, type SheetName } from "@/lib/sheet-url";
 
 /**
@@ -33,8 +34,12 @@ export function FormSheet({
   return (
     <Sheet
       open
-      onOpenChange={(open) => {
-        if (!open) closeSheet();
+      onOpenChange={(open, details) => {
+        if (open) return;
+        // The second click of a double click that opened the form, say, which
+        // lands outside it.
+        if (isSecondTap(details.event)) details.cancel();
+        else closeSheet();
       }}
     >
       <SheetContent

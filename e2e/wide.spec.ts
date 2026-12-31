@@ -129,6 +129,47 @@ test("a form is a dialog in the middle, which Escape and a click outside close",
   await expect(button(page, "New glossary")).toBeFocused();
 });
 
+/**
+ * Double clicks a button that opens a form, the second click landing outside the
+ * form, and then clicks outside it once more.
+ */
+async function doubleClickToOpen(page: Page, name: string, title = name) {
+  const { left, right, top, bottom } = await edges(button(page, name));
+  const [x, y] = [(left + right) / 2, (top + bottom) / 2];
+  await page.mouse.click(x, y);
+  const dialog = page.getByRole("dialog", { name: title });
+  await expect(dialog).toBeVisible();
+  await expect.poll(async () => (await edges(dialog)).top).toBeGreaterThan(y);
+
+  await page.mouse.down({ clickCount: 2 });
+  await page.mouse.up({ clickCount: 2 });
+
+  // Long enough for the form to close, if it were going to.
+  await page.waitForTimeout(300);
+  await expect(dialog).toBeVisible();
+  await page.mouse.click(20, y);
+  await expect(dialog).toBeHidden();
+}
+
+test("a double click that opens a form doesn't close it again", async ({
+  page,
+}) => {
+  // Tall enough for every button to be above the form it opens.
+  await page.setViewportSize({ width: 1024, height: 1366 });
+  await page.goto("/");
+  await doubleClickToOpen(page, "New glossary");
+
+  await createGlossary(page, "Trip to Rome");
+  await expect(heading(page, "Trip to Rome")).toBeVisible();
+  await doubleClickToOpen(page, "New entry");
+  await doubleClickToOpen(page, "Glossary settings");
+
+  await topBar(page).getByRole("link", { name: "dictio" }).click();
+  await expect(heading(page, "Your glossaries")).toBeVisible();
+  await doubleClickToOpen(page, "New entry");
+  await doubleClickToOpen(page, "New glossary");
+});
+
 test("a form taller than the window scrolls inside its dialog", async ({
   page,
 }) => {
