@@ -1,14 +1,21 @@
+import { cn } from "cn";
 import Link from "next/link";
 
 import { Button, buttonVariants } from "@/components/ui/button";
 import type { Glossary } from "@/lib/storage";
 
 /** Leads to a training session, once the glossary has an entry to train on. */
-export function TrainButton({ glossary }: { glossary: Glossary }) {
+export function TrainButton({
+  glossary,
+  variant,
+}: { glossary: Glossary } & Pick<
+  React.ComponentProps<typeof Button>,
+  "variant"
+>) {
   const label = `Train ${glossary.name}`;
   if (glossary.entryCount === 0) {
     return (
-      <Button disabled aria-label={label}>
+      <Button disabled variant={variant} aria-label={label}>
         Train
       </Button>
     );
@@ -17,7 +24,7 @@ export function TrainButton({ glossary }: { glossary: Glossary }) {
     <Link
       href={`/train?id=${glossary.id}`}
       aria-label={label}
-      className={buttonVariants()}
+      className={cn(buttonVariants({ variant }))}
     >
       Train
     </Link>

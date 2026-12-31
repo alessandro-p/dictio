@@ -1,17 +1,6 @@
-import "client-only";
-
-import { useSyncExternalStore } from "react";
-
-const reducedMotion = () =>
-  window.matchMedia("(prefers-reduced-motion: reduce)");
-
-function subscribe(listener: () => void) {
-  const query = reducedMotion();
-  query.addEventListener("change", listener);
-  return () => query.removeEventListener("change", listener);
-}
+import { useMediaQuery } from "@/lib/use-media-query";
 
 /** Whether the person has asked their device to move less on screen. */
 export function useReducedMotion() {
-  return useSyncExternalStore(subscribe, () => reducedMotion().matches);
+  return useMediaQuery("(prefers-reduced-motion: reduce)");
 }

@@ -25,7 +25,7 @@ const TINT_CLASSES: Record<Tint, string> = {
 
 export function GlossaryCard({ glossary }: { glossary: Glossary }) {
   return (
-    <Card className={cn("relative", TINT_CLASSES[glossary.tint])}>
+    <Card className={cn("relative md:h-full", TINT_CLASSES[glossary.tint])}>
       <CardHeader>
         <CardTitle>
           <h3 className="text-lg">

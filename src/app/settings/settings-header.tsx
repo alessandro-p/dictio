@@ -14,7 +14,7 @@ export function SettingsHeader() {
   return (
     <header className="flex items-center gap-1">
       <BackLink ref={backRef} />
-      <h1 className="text-2xl">Settings</h1>
+      <h1 className="text-2xl md:text-3xl">Settings</h1>
     </header>
   );
 }

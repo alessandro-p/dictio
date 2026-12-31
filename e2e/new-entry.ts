@@ -1,15 +1,26 @@
-import type { Locator, Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 
-/** Opens the New entry sheet from a glossary's + button. */
+/** Opens New entry from a glossary's button for it, which is a + on a phone. */
 export async function openNewEntry(page: Page) {
   await page.getByRole("button", { name: "New entry" }).click();
   return page.getByRole("dialog", { name: "New entry" });
 }
 
-/** Opens the New entry sheet from home's + button, once there is a glossary. */
+/**
+ * Opens New entry from home, once there is a glossary: from the + button's menu
+ * on a phone, and from a button of its own on a wide screen.
+ */
 export async function openNewEntryFromHome(page: Page) {
-  await page.getByRole("button", { name: "Add", exact: true }).click();
-  await page.getByRole("menuitem", { name: "New entry" }).click();
+  // A glossary that the person has just left has a New entry button too.
+  await expect(
+    page.getByRole("heading", { name: "Your glossaries" }),
+  ).toBeVisible();
+  const button = page.getByRole("button", { name: /^(Add|New entry)$/ });
+  const hasMenu = (await button.getAttribute("aria-haspopup")) === "menu";
+  await button.click();
+  if (hasMenu) {
+    await page.getByRole("menuitem", { name: "New entry" }).click();
+  }
   return page.getByRole("dialog", { name: "New entry" });
 }
 

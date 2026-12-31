@@ -15,7 +15,7 @@ const APPEARANCE_ID = "appearance";
 export default function SettingsPage() {
   return (
     // The room at the end is for the Undo bar, which can follow a person here.
-    <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-4 p-4 pb-24">
+    <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-4 p-4 pb-24 md:p-6">
       <SettingsHeader />
       <SettingsSection id={APPEARANCE_ID} title="Appearance">
         <Suspense fallback={<AppearanceSkeleton />}>

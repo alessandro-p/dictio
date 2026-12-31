@@ -6,7 +6,8 @@ import { Button } from "@/components/ui/button";
 
 /**
  * The floating + of a screen, which says in its label what it adds. Leave
- * `pb-20` at the end of the screen, to scroll the last card clear of it.
+ * `pb-20` at the end of the screen, to scroll the last card clear of it. A wide
+ * screen has buttons at its top instead, and needs no such room.
  */
 export function PlusButton({
   label,

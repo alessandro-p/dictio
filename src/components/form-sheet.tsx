@@ -10,7 +10,9 @@ import { closeSheet, useOpenSheet, type SheetName } from "@/lib/sheet-url";
 
 /**
  * A form over the current screen, open while the URL has its `sheet`
- * parameter. Open it with `openSheet` or `openEditSheet`.
+ * parameter. Open it with `openSheet` or `openEditSheet`. It rises from the
+ * bottom of a phone, and is a dialog in the middle of a wide screen: one element
+ * all the same, so that what was typed outlives a change of the window's width.
  */
 export function FormSheet({
   name,
@@ -38,7 +40,7 @@ export function FormSheet({
       <SheetContent
         side="bottom"
         finalFocus={opener}
-        className="mx-auto max-h-dvh w-full max-w-lg gap-0 rounded-t-2xl"
+        className="mx-auto max-h-dvh w-full max-w-lg gap-0 rounded-t-2xl md:top-0 md:my-auto md:max-h-[85dvh] md:rounded-2xl md:data-[side=bottom]:h-fit md:data-[side=bottom]:border-t-0"
       >
         <SheetHeader className="pr-16">
           <SheetTitle className="text-lg">{title}</SheetTitle>

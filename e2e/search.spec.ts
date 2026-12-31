@@ -1,7 +1,10 @@
-import { expect, test, type Page } from "@playwright/test";
+import { devices, expect, test, type Page } from "@playwright/test";
 
 import { addEntry } from "./new-entry";
 import { createGlossary } from "./new-glossary";
+
+// Its screens have one link to search each. On a wide screen the top bar has one.
+test.use({ viewport: devices["Pixel 7"].viewport });
 
 /** The link on home, or the one in a glossary, which filters by it. */
 const searchLink = (page: Page) =>

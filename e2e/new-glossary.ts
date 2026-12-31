@@ -1,6 +1,9 @@
 import type { Locator, Page } from "@playwright/test";
 
-/** Opens the New glossary sheet from home's + button. */
+/**
+ * Opens New glossary from home's button for it, which is a + on a phone without
+ * glossaries.
+ */
 export async function openNewGlossary(page: Page) {
   await page.getByRole("button", { name: "New glossary" }).click();
   return page.getByRole("dialog", { name: "New glossary" });

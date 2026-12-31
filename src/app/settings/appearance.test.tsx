@@ -52,7 +52,7 @@ const chosen = () =>
   screen.getByRole("radio", { checked: true }).closest("label")?.textContent;
 
 test("Appearance starts on Match device, and follows the device", async () => {
-  const switchDevice = fakeDevice("dark");
+  const changeDevice = fakeDevice("dark");
 
   const group = await openSettings();
 
@@ -65,7 +65,7 @@ test("Appearance starts on Match device, and follows the device", async () => {
   expect(shownTheme()).toBe("dark");
   await expectNoAxeViolations();
 
-  switchDevice("light");
+  changeDevice({ mode: "light" });
   expect(shownTheme()).toBe("light");
 });
 
@@ -76,7 +76,7 @@ test.each([
   "choosing $name on a $device device applies at once, and from the first paint after a reload",
   async ({ device, name, theme }) => {
     const user = userEvent.setup();
-    const switchDevice = fakeDevice(device);
+    const changeDevice = fakeDevice(device);
     await openSettings();
     expect(shownTheme()).toBe(device);
 
@@ -85,8 +85,8 @@ test.each([
     expect(shownTheme()).toBe(theme);
     expect(chosen()).toBe(name);
     // The device no longer has a say.
-    switchDevice(theme);
-    switchDevice(device);
+    changeDevice({ mode: theme });
+    changeDevice({ mode: device });
     expect(shownTheme()).toBe(theme);
 
     reloadUpToFirstPaint();

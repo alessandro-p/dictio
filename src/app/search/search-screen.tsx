@@ -23,6 +23,7 @@ import {
 } from "@/lib/storage";
 import { useFocusAfterUndo } from "@/lib/undo";
 import { useEditButtons } from "@/lib/use-edit-buttons";
+import { useShortcut } from "@/lib/use-shortcut";
 
 import { FilterPicker } from "./filter-picker";
 
@@ -53,6 +54,8 @@ function OpenSearch() {
   const lastOpener = useRef<HTMLButtonElement>(null);
 
   useEffect(clearSearchStart, []);
+
+  useShortcut("/", () => fieldRef.current?.focus());
 
   useEffect(() => {
     // Effects run again on coming back, when focus would bring up the keyboard
@@ -85,7 +88,7 @@ function OpenSearch() {
   }, [search]);
 
   return (
-    <div className="pb-20">
+    <div className="pb-20 md:pb-0">
       <h1 className="sr-only">{label}</h1>
       <search className="flex items-center gap-1">
         <BackLink />

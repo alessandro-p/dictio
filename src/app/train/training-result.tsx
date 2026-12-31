@@ -53,7 +53,7 @@ export function TrainingResult({
   });
 
   return (
-    <div className="pb-20">
+    <div className="pb-20 md:pb-0">
       <h1 id={scoreId} className="mt-6 text-center text-3xl">
         You knew {knownCount} of {answers.size}
       </h1>

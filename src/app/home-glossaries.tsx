@@ -1,10 +1,12 @@
 "use client";
 
+import { FolderPlusIcon, PlusIcon } from "lucide-react";
 import { use, useId, useRef } from "react";
 import { browser } from "react-dom";
 
 import { FormSheet } from "@/components/form-sheet";
 import { PlusButton } from "@/components/plus-button";
+import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -20,6 +22,8 @@ import {
   type Glossary,
 } from "@/lib/storage";
 import { useFocusAfterUndo } from "@/lib/undo";
+import { useNewEntryShortcut } from "@/lib/use-shortcut";
+import { useIsWideScreen } from "@/lib/use-wide-screen";
 
 import { ExportReminder } from "./export-reminder";
 import { GlossaryCard } from "./glossary-card";
@@ -30,13 +34,21 @@ import { NewGlossaryForm } from "./new-glossary-form";
 export function HomeGlossaries() {
   use(browser("Glossaries are stored in this browser's IndexedDB."));
 
-  const plusRef = useRef<HTMLButtonElement>(null);
+  /** The + button, or what a wide screen has in its place. */
+  const addRef = useRef<HTMLButtonElement>(null);
+  /** Only on a wide screen with glossaries, where it isn't what adds entries. */
+  const newGlossaryRef = useRef<HTMLButtonElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const glossaries = useGlossaries();
   const lastGlossaryId = useLastGlossaryId();
   const lastExport = useLastExport();
   const snoozedUntil = useExportReminderSnoozedUntil();
-  useFocusAfterUndo(() => plusRef.current);
+  const isWide = useIsWideScreen();
+  const hasGlossaries = glossaries !== undefined && glossaries.length > 0;
+  const findNewEntryOpener = useNewEntryShortcut(addRef, {
+    isEnabled: hasGlossaries,
+  });
+  useFocusAfterUndo(() => addRef.current);
   if (
     !glossaries ||
     lastGlossaryId === undefined ||
@@ -46,37 +58,73 @@ export function HomeGlossaries() {
     return <HomeSkeleton />;
   }
 
+  const openNewGlossary = () => openSheet("new-glossary");
   return (
-    <div className="pb-20">
+    <div className="pb-20 md:pb-0">
       <ExportReminder
         hasEntries={glossaries.some(({ entryCount }) => entryCount > 0)}
         lastExport={lastExport}
         snoozedUntil={snoozedUntil}
-        findNextFocus={() => headingRef.current ?? plusRef.current}
+        findNextFocus={() => headingRef.current ?? addRef.current}
       />
-      {glossaries.length === 0 ? (
-        <Welcome />
+      {hasGlossaries ? (
+        <GlossaryList glossaries={glossaries} headingRef={headingRef}>
+          {isWide && (
+            <>
+              <Button
+                ref={newGlossaryRef}
+                variant="outline"
+                onClick={openNewGlossary}
+              >
+                <FolderPlusIcon />
+                New glossary
+              </Button>
+              <Button ref={addRef} onClick={() => openSheet("new-entry")}>
+                <PlusIcon />
+                New entry
+              </Button>
+            </>
+          )}
+        </GlossaryList>
       ) : (
-        <GlossaryList glossaries={glossaries} headingRef={headingRef} />
-      )}
-      {glossaries.length === 0 ? (
-        <PlusButton
-          ref={plusRef}
-          label="New glossary"
-          onClick={() => openSheet("new-glossary")}
+        <Welcome
+          action={
+            isWide && (
+              <Button ref={addRef} onClick={openNewGlossary}>
+                <FolderPlusIcon />
+                New glossary
+              </Button>
+            )
+          }
         />
-      ) : (
-        <>
-          <AddMenu buttonRef={plusRef} />
-          <FormSheet name="new-entry" title="New entry" opener={plusRef}>
-            <NewEntryForm
-              glossaries={glossaries}
-              lastGlossaryId={lastGlossaryId}
-            />
-          </FormSheet>
-        </>
       )}
-      <FormSheet name="new-glossary" title="New glossary" opener={plusRef}>
+      {!isWide &&
+        (hasGlossaries ? (
+          <AddMenu buttonRef={addRef} />
+        ) : (
+          <PlusButton
+            ref={addRef}
+            label="New glossary"
+            onClick={openNewGlossary}
+          />
+        ))}
+      {hasGlossaries && (
+        <FormSheet
+          name="new-entry"
+          title="New entry"
+          opener={findNewEntryOpener}
+        >
+          <NewEntryForm
+            glossaries={glossaries}
+            lastGlossaryId={lastGlossaryId}
+          />
+        </FormSheet>
+      )}
+      <FormSheet
+        name="new-glossary"
+        title="New glossary"
+        opener={() => newGlossaryRef.current ?? addRef.current}
+      >
         <NewGlossaryForm />
       </FormSheet>
     </div>
@@ -116,14 +164,20 @@ function AddMenu({
   );
 }
 
-function Welcome() {
+function Welcome({
+  action,
+}: {
+  /** The button for the first glossary, where there is no + for it. */
+  action: React.ReactNode;
+}) {
   return (
     <section className="flex flex-col items-center gap-3 px-6 py-16 text-center">
       <h2 className="text-lg">Welcome to dictio</h2>
       <p className="text-muted-foreground">
         Collect the terms you&apos;re learning, with their translations, and
-        train on them. Start with a glossary: tap + below.
+        train on them. Start with a glossary{action ? "." : ": tap + below."}
       </p>
+      {action}
     </section>
   );
 }
@@ -131,24 +185,30 @@ function Welcome() {
 function GlossaryList({
   glossaries,
   headingRef,
+  children,
 }: {
   glossaries: Glossary[];
   headingRef: React.Ref<HTMLHeadingElement>;
+  /** Buttons that add to them, beside the heading. */
+  children: React.ReactNode;
 }) {
   const headingId = useId();
 
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-4">
-      <h2
-        ref={headingRef}
-        id={headingId}
-        // For the export reminder to leave focus on.
-        tabIndex={-1}
-        className="text-lg"
-      >
-        Your glossaries
-      </h2>
-      <ul className="flex flex-col gap-4">
+      <div className="flex items-center gap-2">
+        <h2
+          ref={headingRef}
+          id={headingId}
+          // For the export reminder to leave focus on.
+          tabIndex={-1}
+          className="flex-1 text-lg md:text-3xl"
+        >
+          Your glossaries
+        </h2>
+        {children}
+      </div>
+      <ul className="flex flex-col gap-4 md:grid md:grid-cols-2">
         {glossaries.map((glossary) => (
           <li key={glossary.id}>
             <GlossaryCard glossary={glossary} />

@@ -25,7 +25,8 @@ const FAILURES = {
  * Offers to bring back the last entry deleted, until the person dismisses it or
  * deletes another. It is as tall as its text, and at the end of the page rather
  * than over it: there it takes up room of its own, between the last card and
- * the + button, in the `pb-20` that screens leave for that button.
+ * the + button, in the `pb-20` that screens leave for that button. On a wide
+ * screen, without that button, it is a smaller toast after all of the screen.
  */
 export function UndoBar() {
   const undo = useUndo();
@@ -39,7 +40,7 @@ export function UndoBar() {
       aria-label={undo && "Deleted entry"}
       className={cn(
         undo &&
-          "sticky bottom-20 z-10 mx-auto -mt-20 mb-20 flex w-[calc(100%-2rem)] max-w-lg items-center rounded-xl border bg-popover py-1 pr-1 pl-4 text-sm text-popover-foreground shadow-lg",
+          "sticky bottom-20 z-10 mx-auto -mt-20 mb-20 flex w-[calc(100%-2rem)] max-w-lg items-center rounded-xl border bg-popover py-1 pr-1 pl-4 text-sm text-popover-foreground shadow-lg md:bottom-6 md:mt-0 md:mb-6 md:w-fit md:min-w-80",
       )}
     >
       {/* Always here, as screen readers only announce changes to a live region
