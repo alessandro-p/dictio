@@ -77,14 +77,22 @@ async function layoutProblems(page: Page) {
         document.elementFromPoint(x, top + 4),
         document.elementFromPoint(x, bottom - 4),
       ].some((element) => !control.contains(element));
-      // A field scrolls to the rest of its text.
-      const isTooSmall =
-        !control.matches("input") && control.scrollWidth > control.clientWidth;
-      if (isCovered || isTooSmall) {
-        const label = (control as HTMLInputElement).labels?.[0];
-        const name = control.ariaLabel ?? (label ?? control).textContent;
-        problems.push(`control: ${name}`);
+      // A field scrolls to the rest of what is typed in it. The text itself is
+      // measured, as an ::after that makes a link taller to tap overflows too.
+      const style = getComputedStyle(control);
+      let isTooSmall = false;
+      if (!control.matches("input, textarea, select")) {
+        const range = document.createRange();
+        range.selectNodeContents(control);
+        const text = range.getBoundingClientRect();
+        isTooSmall =
+          control.scrollWidth > control.clientWidth ||
+          text.top < top + parseFloat(style.paddingTop) - 1 ||
+          text.bottom > bottom - parseFloat(style.paddingBottom) + 1;
       }
+      const label = (control as HTMLInputElement).labels?.[0];
+      const name = control.ariaLabel ?? (label ?? control).textContent;
+      if (isCovered || isTooSmall) problems.push(`control: ${name}`);
     }
 
     const titles = root.querySelectorAll("h1, h2, h3, section[aria-label] p");
