@@ -180,32 +180,43 @@ test("everything to tap in the rarer states is at least 44px", async ({
 });
 
 // It is text in a sentence, so its own box is as small as a line. What counts is
-// where a tap reaches it.
-test("the banner's link takes taps on 44 by 44px", async ({ page }) => {
-  await page.goto("/");
-  const link = page
-    .getByRole("alert")
-    .getByRole("link", { name: "About your data" });
-  await expect(link).toBeVisible();
+// where a tap reaches it. On a wide screen the sentence fits on one line, at the
+// top of the page and with the top bar right under it.
+for (const { screen, viewport } of [
+  { screen: "a phone", viewport: devices["Pixel 7"].viewport },
+  { screen: "a wide screen", viewport: { width: 1280, height: 800 } },
+]) {
+  test(`the banner's link takes taps on 44 by 44px on ${screen}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport);
+    await page.goto("/");
+    const link = page
+      .getByRole("alert")
+      .getByRole("link", { name: "About your data" });
+    await expect(link).toBeVisible();
 
-  const missed = await link.evaluate((element) => {
-    const { x, y, width, height } = element.getBoundingClientRect();
-    return [
-      { side: "left", dx: -21.5, dy: 0 },
-      { side: "right", dx: 21.5, dy: 0 },
-      { side: "top", dx: 0, dy: -21.5 },
-      { side: "bottom", dx: 0, dy: 21.5 },
-    ]
-      .filter(
-        ({ dx, dy }) =>
-          document.elementFromPoint(x + width / 2 + dx, y + height / 2 + dy) !==
-          element,
-      )
-      .map(({ side }) => side);
+    const missed = await link.evaluate((element) => {
+      const { x, y, width, height } = element.getBoundingClientRect();
+      return [
+        { side: "left", dx: -21.5, dy: 0 },
+        { side: "right", dx: 21.5, dy: 0 },
+        { side: "top", dx: 0, dy: -21.5 },
+        { side: "bottom", dx: 0, dy: 21.5 },
+      ]
+        .filter(
+          ({ dx, dy }) =>
+            document.elementFromPoint(
+              x + width / 2 + dx,
+              y + height / 2 + dy,
+            ) !== element,
+        )
+        .map(({ side }) => side);
+    });
+
+    expect(missed).toEqual([]);
   });
-
-  expect(missed).toEqual([]);
-});
+}
 
 /** Where something is on the screen. */
 async function edges(target: Locator) {
