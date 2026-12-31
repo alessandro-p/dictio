@@ -209,6 +209,18 @@ test.each([
   expect(cardTerm()).not.toBe(first);
 });
 
+test("a key press starts afresh, for a tap right after it", async () => {
+  const user = userEvent.setup();
+  await openTwoCards();
+
+  tapAt(button(REVEAL), { x: 100 });
+  // Answers, as the focus is on "I knew it".
+  await user.keyboard("{Enter}");
+  tapAt(button(REVEAL), { x: 100, after: 150 });
+
+  expect(button(KNEW)).toBeTruthy();
+});
+
 test("Enter pressed twice reveals and answers, however quickly", async () => {
   const user = userEvent.setup();
   const first = await openTwoCards();
