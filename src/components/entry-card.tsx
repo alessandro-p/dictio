@@ -24,9 +24,10 @@ import { offerUndo } from "@/lib/undo";
 
 /**
  * Narrow, to leave the term room on a phone. On getting focus they scroll to
- * above the Undo bar at its tallest, rather than behind it.
+ * above the Undo bar at its tallest, rather than behind it. Larger text, which
+ * leaves the card less than 16rem, has the bar's buttons below its text.
  */
-const ACTION_CLASS = "scroll-mb-48 px-2.5";
+const ACTION_CLASS = "scroll-mb-48 px-2.5 @max-3xs/card-header:scroll-mb-60";
 
 /**
  * Everything about an entry, wherever entries are listed. Its term is as wide
@@ -81,7 +82,7 @@ export function EntryCard({
             </EntryPart>
           </CardDescription>
         )}
-        <CardAction className="-my-2.5 -mr-2 flex">
+        <CardAction className="-my-2.5 -mr-2 flex flex-wrap @max-3xs/card-header:mt-0 @max-3xs/card-header:-ml-2.5">
           <Button
             ref={editRef}
             variant="ghost"

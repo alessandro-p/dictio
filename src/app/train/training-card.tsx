@@ -51,7 +51,9 @@ export function TrainingCard({
               <h2
                 id={termId}
                 {...inLanguage(glossary.firstLanguage)}
-                className="text-3xl wrap-anywhere"
+                // text-3xl, unless larger text on a phone would leave a line
+                // fewer than about twelve letters.
+                className="text-[clamp(1.125rem,14cqi,1.875rem)] leading-[1.2] wrap-anywhere"
               >
                 {entry.term}
               </h2>
@@ -76,8 +78,9 @@ export function TrainingCard({
       </div>
       {/* In reach however long the card is. The next button takes the place of
           the one tapped, so a second tap would answer a card, or give the next
-          one away. */}
-      <div className="sticky bottom-0 -mx-4 -mb-4 flex gap-3 bg-background p-4 *:flex-1">
+          one away. The answers go below each other where larger text leaves
+          them no room to keep their words on one line. */}
+      <div className="sticky bottom-0 -mx-4 -mb-4 flex flex-wrap gap-3 bg-background p-4 *:flex-1 *:basis-26">
         {isRevealed ? (
           <>
             <Button

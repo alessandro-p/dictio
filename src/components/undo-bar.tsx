@@ -40,12 +40,16 @@ export function UndoBar() {
       aria-label={undo && "Deleted entry"}
       className={cn(
         undo &&
-          "sticky bottom-20 z-10 mx-auto -mt-20 mb-20 flex w-[calc(100%-2rem)] max-w-lg items-center rounded-xl border bg-popover py-1 pr-1 pl-4 text-sm text-popover-foreground shadow-lg md:bottom-6 md:mt-0 md:mb-6 md:w-fit md:min-w-80",
+          "sticky bottom-20 z-10 mx-auto -mt-20 mb-20 flex w-[calc(100%-2rem)] max-w-lg flex-wrap items-center rounded-xl border bg-popover py-1 pr-1 pl-4 text-sm text-popover-foreground shadow-lg md:bottom-6 md:mt-0 md:mb-6 md:w-fit md:min-w-80",
       )}
     >
       {/* Always here, as screen readers only announce changes to a live region
           they already know. */}
-      <div role="status" className="min-w-0 flex-1">
+      <div
+        role="status"
+        // The buttons go below it once they leave it less than this.
+        className="min-w-0 flex-1 basis-32"
+      >
         {undo && (
           // The key has an equal term announced again when it's another entry's.
           <p key={undo.entry.id} className="line-clamp-2 wrap-anywhere">
@@ -82,7 +86,7 @@ function UndoActions({ entry }: Pick<Undo, "entry">) {
   }
 
   return (
-    <>
+    <div className="ml-auto flex">
       <Button ref={undoRef} variant="ghost" onClick={handleUndo}>
         Undo
       </Button>
@@ -94,6 +98,6 @@ function UndoActions({ entry }: Pick<Undo, "entry">) {
       >
         <XIcon />
       </Button>
-    </>
+    </div>
   );
 }

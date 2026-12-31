@@ -19,6 +19,10 @@ function Card({
   );
 }
 
+/**
+ * In a header under 16rem wide, which larger text makes of a phone's, its parts
+ * go below each other. A phone 320px wide has just that at the normal size.
+ */
 function CardHeader({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
@@ -37,7 +41,7 @@ function CardTitle({ className, ...props }: React.ComponentProps<"div">) {
     <div
       data-slot="card-title"
       className={cn(
-        "font-heading text-base leading-snug font-medium group-data-[size=sm]/card:text-sm",
+        "font-heading text-base leading-snug font-medium group-data-[size=sm]/card:text-sm @max-3xs/card-header:col-span-full",
         className,
       )}
       {...props}
@@ -49,7 +53,10 @@ function CardDescription({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="card-description"
-      className={cn("text-sm text-muted-foreground", className)}
+      className={cn(
+        "text-sm text-muted-foreground @max-3xs/card-header:col-span-full",
+        className,
+      )}
       {...props}
     />
   );
@@ -60,7 +67,7 @@ function CardAction({ className, ...props }: React.ComponentProps<"div">) {
     <div
       data-slot="card-action"
       className={cn(
-        "col-start-2 row-span-2 row-start-1 self-start justify-self-end",
+        "col-start-2 row-span-2 row-start-1 self-start justify-self-end @max-3xs/card-header:col-span-full @max-3xs/card-header:row-auto @max-3xs/card-header:justify-self-start",
         className,
       )}
       {...props}

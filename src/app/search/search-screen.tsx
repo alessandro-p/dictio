@@ -98,22 +98,28 @@ function OpenSearch() {
   return (
     <div className="pb-20 md:pb-0">
       <ScreenHeading className="sr-only">{label}</ScreenHeading>
-      <search className="flex items-center gap-1">
-        <BackLink />
-        <Input
-          ref={fieldRef}
-          type="search"
-          aria-label={label}
-          placeholder={label}
-          autoComplete="off"
-          // Too small to tap, too faint in the dark, and not in every browser.
-          className="[&::-webkit-search-cancel-button]:hidden"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-        />
+      {/* The field goes below the back link, and past the page's padding, where
+          larger text leaves it too little room for what it says. At the normal
+          size, a phone 320px wide has these 18rem. */}
+      <search className="@container">
+        <div className="flex items-center gap-1 @max-2xs:flex-wrap">
+          <BackLink />
+          <Input
+            ref={fieldRef}
+            type="search"
+            aria-label={label}
+            placeholder={label}
+            autoComplete="off"
+            // The cancel button is too small to tap, too faint in the dark, and
+            // not in every browser.
+            className="@max-2xs:-mx-2 @max-2xs:grow @max-2xs:basis-full @max-2xs:px-2 [&::-webkit-search-cancel-button]:hidden"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+          />
+        </div>
       </search>
       {search && glossaries ? (
-        <div className="mt-2 grid grid-cols-2 gap-2">
+        <div className="mt-2 grid grid-cols-[repeat(auto-fit,minmax(min(8rem,100%),1fr))] gap-2">
           <FilterPicker
             label="Glossary"
             placeholder="Every glossary"
