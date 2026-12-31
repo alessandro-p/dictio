@@ -1,13 +1,16 @@
 import "client-only";
 
-/** As long as desktops wait for a double click. A phone's is quicker. */
-const DOUBLE_TAP_MS = 500;
+/**
+ * Longer than between the taps of a double tap, and shorter than between taps
+ * that are meant. A slower double click is left to the browser's count.
+ */
+const DOUBLE_TAP_MS = 350;
 /** Less than the 44px between the middles of the smallest buttons. */
 const SAME_SPOT_PX = 40;
 
-/** The last click of a mouse or finger, on anything. */
+/** The last click of a mouse or finger, on anything, that counted. */
 let lastTap: { time: number; x: number; y: number } | undefined;
-/** That click, if it was the second of a double tap, or a later one. */
+/** The last click, if it was the second of a double tap, or a later one. */
 let secondTap: MouseEvent | undefined;
 /** Whether the double tap under way began with a press that acts once. */
 let isActedOn = false;
@@ -29,9 +32,10 @@ function followTap(event: MouseEvent) {
     (lastTap !== undefined &&
       time - lastTap.time <= DOUBLE_TAP_MS &&
       Math.hypot(x - lastTap.x, y - lastTap.y) < SAME_SPOT_PX);
-  lastTap = { time, x, y };
   secondTap = isSecond ? event : undefined;
   if (!isSecond) {
+    // Not an ignored one, which would put off the next that counts.
+    lastTap = { time, x, y };
     isActedOn = false;
   } else if (isActedOn) {
     event.preventDefault();

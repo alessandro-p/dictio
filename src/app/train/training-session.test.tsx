@@ -154,16 +154,28 @@ test("the second tap of a double tap neither answers a card nor reveals the next
 
   tapAt(button(REVEAL), { x: 100 });
   // What takes a button's place gets the second tap where it was.
-  tapAt(button(KNEW), { x: 110, after: 300 });
+  tapAt(button(KNEW), { x: 110, after: 150 });
   expect(cardTerm()).toBe(first);
-  // Nor does a third one, or one that a slow finger makes.
-  tapAt(button(KNEW), { x: 100, after: 450 });
+  // Nor does a third one.
+  tapAt(button(KNEW), { x: 100, after: 150 });
   expect(cardTerm()).toBe(first);
 
   tapAt(button(KNEW), { x: 100, after: 600 });
   expect(cardTerm()).not.toBe(first);
   tapAt(button(REVEAL), { x: 100, after: 150 });
   expect(button(REVEAL)).toBeTruthy();
+});
+
+test("an ignored tap doesn't put off the next one that counts", async () => {
+  const first = await openTwoCards();
+
+  tapAt(button(REVEAL), { x: 100 });
+  tapAt(button(KNEW), { x: 100, after: 250 });
+  expect(cardTerm()).toBe(first);
+  // 500ms after the tap that revealed.
+  tapAt(button(KNEW), { x: 100, after: 250 });
+
+  expect(cardTerm()).not.toBe(first);
 });
 
 test("a slow double click, which the browser counts, answers nothing", async () => {
@@ -187,7 +199,7 @@ test("a double tap that begins on something else reveals nothing", async () => {
 
 test.each([
   { name: "a quick tap elsewhere", x: 144, after: 150 },
-  { name: "a tap at the same spot after a pause", x: 100, after: 600 },
+  { name: "a tap at the same spot 400ms later", x: 100, after: 400 },
 ])("$name counts", async ({ x, after }) => {
   const first = await openTwoCards();
 
