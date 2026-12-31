@@ -1,20 +1,58 @@
 import "client-only";
 
+/** As long as desktops wait for a double click. A phone's is quicker. */
+const DOUBLE_TAP_MS = 500;
+/** Less than the 44px between the middles of the smallest buttons. */
+const SAME_SPOT_PX = 40;
+
+/** The last click of a mouse or finger, on anything. */
+let lastTap: { time: number; x: number; y: number } | undefined;
+/** That click, if it was the second of a double tap, or a later one. */
+let secondTap: MouseEvent | undefined;
+/** Whether the double tap under way began with a press that acts once. */
+let isActedOn = false;
+
 /**
- * For a press that moves what is under the finger, or that mustn't be made
- * twice: the second tap of a double tap then goes nowhere, whatever it lands
- * on. To be called from the press's click handler.
+ * Tells a second tap by its time and place. `detail` should count the clicks of
+ * a double tap, but WebKit's source has it at 1 for every tap on an iPhone.
  */
-export function ignoreSecondTap() {
-  // On the way down from the window, before React or a link can hear it.
-  function stop(event: MouseEvent) {
-    // The browser counts the clicks of a double tap. 1 or 0 starts afresh.
-    if (event.detail > 1) {
-      event.preventDefault();
-      event.stopPropagation();
-    } else {
-      window.removeEventListener("click", stop, true);
-    }
+function followTap(event: MouseEvent) {
+  // From the keyboard. Each one counts, and a tap after it starts afresh.
+  if (event.detail === 0) {
+    lastTap = undefined;
+    return;
   }
-  window.addEventListener("click", stop, true);
+  const { timeStamp: time, clientX: x, clientY: y } = event;
+  const isSecond =
+    lastTap !== undefined &&
+    time - lastTap.time <= DOUBLE_TAP_MS &&
+    Math.hypot(x - lastTap.x, y - lastTap.y) < SAME_SPOT_PX;
+  lastTap = { time, x, y };
+  secondTap = isSecond ? event : undefined;
+  if (!isSecond) {
+    isActedOn = false;
+  } else if (isActedOn) {
+    event.preventDefault();
+    event.stopPropagation();
+  }
+}
+
+// Every click, as a double tap can begin on something else: closing the Undo bar
+// can leave a Delete button under the finger. On the way down from the window,
+// before React or a link can hear it.
+if (typeof window !== "undefined") {
+  window.addEventListener("click", followTap, true);
+}
+
+/**
+ * A click handler for a press that moves what is under the finger, or that
+ * mustn't be made twice. The second tap of a double tap doesn't make it, and
+ * after it goes nowhere, whatever it lands on.
+ */
+export function ignoreSecondTap(act: () => void) {
+  return (event: React.MouseEvent) => {
+    if (event.nativeEvent === secondTap) return;
+    if (event.detail > 0) isActedOn = true;
+    act();
+  };
 }

@@ -6,6 +6,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { EntryDetails } from "@/components/entry-details";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ignoreSecondTap } from "@/lib/ignore-second-tap";
 import { inLanguage } from "@/lib/languages";
 import { closeSheet, useOpenSheet } from "@/lib/sheet-url";
 import type { Entry, Glossary } from "@/lib/storage";
@@ -35,14 +36,6 @@ export function TrainingCard({
     // Always in view already, while the page may be scrolled down a long card.
     nextRef.current?.focus({ preventScroll: true });
   }, [isRevealed]);
-
-  /**
-   * The next button takes the place of the one tapped, so the second click of a
-   * double click would answer a card, or give the next one away.
-   */
-  const unlessDoubleClick = (act: () => void) => (event: React.MouseEvent) => {
-    if (event.detail <= 1) act();
-  };
 
   return (
     <div className="flex flex-1 flex-col">
@@ -77,21 +70,23 @@ export function TrainingCard({
           </CardContent>
         </Card>
       </div>
-      {/* In reach however long the card is. */}
+      {/* In reach however long the card is. The next button takes the place of
+          the one tapped, so a second tap would answer a card, or give the next
+          one away. */}
       <div className="sticky bottom-0 -mx-4 -mb-4 flex gap-3 bg-background p-4 *:flex-1">
         {isRevealed ? (
           <>
             <Button
               ref={nextRef}
               size="lg"
-              onClick={unlessDoubleClick(() => onAnswer(true))}
+              onClick={ignoreSecondTap(() => onAnswer(true))}
             >
               I knew it
             </Button>
             <Button
               size="lg"
               variant="outline"
-              onClick={unlessDoubleClick(() => onAnswer(false))}
+              onClick={ignoreSecondTap(() => onAnswer(false))}
             >
               I didn&apos;t
             </Button>
@@ -101,7 +96,7 @@ export function TrainingCard({
             ref={nextRef}
             size="lg"
             aria-describedby={termId}
-            onClick={unlessDoubleClick(() => setIsRevealed(true))}
+            onClick={ignoreSecondTap(() => setIsRevealed(true))}
           >
             Show translations
           </Button>

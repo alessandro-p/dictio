@@ -296,3 +296,25 @@ test("a double click on Delete deletes one entry", async ({ page }) => {
   await page.waitForTimeout(300);
   await expect(page.getByText("2 entries")).toBeVisible();
 });
+
+test("double-clicking a word on a card or in a field selects it", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await createGlossary(page, "Trip to Rome");
+  await addEntry(page, "casa grande", "house");
+  // Right after Delete, whose double click is ignored.
+  await addEntry(page, "aria", "air");
+  await page.getByRole("button", { name: "Delete aria" }).click();
+  await page
+    .getByRole("heading", { name: "casa grande" })
+    .dblclick({ position: { x: 10, y: 10 } });
+  const selection = () => page.evaluate(() => getSelection()?.toString());
+  expect((await selection())?.trim()).toBe("casa");
+
+  await page.getByRole("button", { name: "Edit casa grande" }).click();
+  await page
+    .getByLabel("Term", { exact: true })
+    .dblclick({ position: { x: 20, y: 20 } });
+  expect((await selection())?.trim()).toBe("casa");
+});

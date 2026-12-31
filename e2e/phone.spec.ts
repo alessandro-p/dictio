@@ -291,16 +291,36 @@ test("the sheet sits on the bottom edge, across the screen", async ({
     .toEqual({ left: 0, right: width, bottom: height });
 });
 
-/** Taps a button twice, 150ms apart, without looking in between. */
-async function doubleTap(page: Page, button: Locator) {
+/**
+ * Has every tap send its click with a count of 1, also the second of a double
+ * tap, as WebKit does on an iPhone. Clicks from the keyboard keep their 0.
+ */
+async function countTapsAsIPhone(page: Page) {
+  await page.addInitScript(() => {
+    const count = Object.getOwnPropertyDescriptor(UIEvent.prototype, "detail");
+    Object.defineProperty(UIEvent.prototype, "detail", {
+      get(this: UIEvent) {
+        return Math.min(Number(count?.get?.call(this)), 1);
+      },
+    });
+  });
+}
+
+async function centreOf(button: Locator) {
   await button.scrollIntoViewIfNeeded();
   const box = await button.boundingBox();
   if (!box) throw new Error("Nothing to tap");
-  const x = box.x + box.width / 2;
-  const y = box.y + box.height / 2;
-  await page.touchscreen.tap(x, y);
-  await page.waitForTimeout(150);
-  await page.touchscreen.tap(x, y);
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+}
+
+/** Taps a button twice, this many ms apart, without looking in between. */
+async function doubleTap(page: Page, button: Locator, gap: number) {
+  const { x, y } = await centreOf(button);
+  // Not waiting for the page to handle the first, which would add to the gap.
+  const first = page.touchscreen.tap(x, y);
+  await page.waitForTimeout(gap);
+  // A finger never lands on quite the same spot.
+  await Promise.all([first, page.touchscreen.tap(x + 6, y - 4)]);
   return { x, y };
 }
 
@@ -325,55 +345,169 @@ async function openHomeWithReminder(page: Page) {
   return page.getByRole("region", { name: "Back up your data" });
 }
 
-for (const { name, files } of [
-  { name: "Export", files: 1 },
-  { name: "Dismiss for 30 days", files: 0 },
-]) {
-  test(`a double tap on the reminder's ${name} acts once and opens nothing`, async ({
+for (const gap of [150, 300]) {
+  test(`a double tap on Delete, ${gap}ms apart, deletes one entry, which Undo restores`, async ({
     page,
   }) => {
-    const reminder = await openHomeWithReminder(page);
+    await countTapsAsIPhone(page);
+    await page.goto("/");
+    await createGlossary(page, "Trip to Rome");
+    const card = (name: string) => page.getByRole("heading", { name });
+    for (const term of ["casa", "mela", "zia"]) {
+      await addEntry(page, term, "in English");
+      await expect(card(term)).toBeVisible();
+    }
+
+    const tapped = await doubleTap(
+      page,
+      page.getByRole("button", { name: "Delete casa" }),
+      gap,
+    );
+
+    await expect(page.getByText("2 entries")).toBeVisible();
+    // Long enough for a second delete, if there were one.
+    await page.waitForTimeout(300);
+    await expect(page.getByText("2 entries")).toBeVisible();
+    // The next card's Delete did move up under the finger.
+    const underFinger = await page.evaluate(
+      ({ x, y }) =>
+        document.elementFromPoint(x, y)?.closest("button")?.ariaLabel,
+      tapped,
+    );
+    expect(underFinger).toBe("Delete mela");
+    await page.getByRole("button", { name: "Undo" }).tap();
+    await expect(page.getByText("3 entries")).toBeVisible();
+    await expect(card("casa")).toBeVisible();
+  });
+
+  test(`a double tap in training, ${gap}ms apart, reveals or answers once`, async ({
+    page,
+  }) => {
+    await countTapsAsIPhone(page);
+    await page.goto("/");
+    await createGlossary(page, "Trip to Rome");
+    for (const term of ["casa", "mela"]) {
+      await addEntry(page, term, "in English");
+      await expect(page.getByRole("heading", { name: term })).toBeVisible();
+    }
+    await page.getByRole("link", { name: "Train Trip to Rome" }).tap();
+    const reveal = page.getByRole("button", { name: "Show translations" });
+    const knewIt = page.getByRole("button", { name: "I knew it" });
+    const term = page.getByRole("heading", { level: 2 });
+    await expect(reveal).toBeVisible();
+    const first = await term.innerText();
+
+    // Its middle is between the answers, so off it, where one takes its place.
+    const { x, y } = await centreOf(reveal);
+    const tapReveal = () => page.touchscreen.tap(x / 2, y);
+    const firstTap = tapReveal();
+    await page.waitForTimeout(gap);
+    await Promise.all([firstTap, tapReveal()]);
+    await expect(knewIt).toBeVisible();
+    // Long enough for an answer, if there were one.
+    await page.waitForTimeout(500);
+    await expect(knewIt).toBeVisible();
+    await expect(term).toHaveText(first);
+
+    await doubleTap(page, knewIt, gap);
+    await expect(term).not.toHaveText(first);
+    await page.waitForTimeout(500);
+    await expect(reveal).toBeVisible();
+
+    await reveal.tap();
+    // Longer than between the taps of a double tap.
+    await page.waitForTimeout(600);
+    await doubleTap(page, knewIt, gap);
+    await expect(
+      page.getByRole("heading", { name: "You knew 2 of 2" }),
+    ).toBeVisible();
+  });
+
+  for (const { name, files } of [
+    { name: "Export", files: 1 },
+    { name: "Dismiss for 30 days", files: 0 },
+  ]) {
+    test(`a double tap on the reminder's ${name}, ${gap}ms apart, acts once and opens nothing`, async ({
+      page,
+    }) => {
+      await countTapsAsIPhone(page);
+      const reminder = await openHomeWithReminder(page);
+      const downloads: string[] = [];
+      page.on("download", (download) =>
+        downloads.push(download.suggestedFilename()),
+      );
+
+      const tapped = await doubleTap(
+        page,
+        reminder.getByRole("button", { name }),
+        gap,
+      );
+
+      await expect(reminder).toBeHidden();
+      // Long enough for a second act, or for a glossary to open.
+      await page.waitForTimeout(500);
+      await expect(page).toHaveURL("/");
+      expect(downloads).toHaveLength(files);
+      // A link did move up under the finger.
+      const link = await page.evaluate(
+        ({ x, y }) => document.elementFromPoint(x, y)?.closest("a")?.pathname,
+        tapped,
+      );
+      expect(link).toBeDefined();
+      // And the next tap is heard.
+      await page.getByRole("link", { name: "B", exact: true }).tap();
+      await expect(
+        page.getByRole("heading", { level: 1, name: "B" }),
+      ).toBeVisible();
+    });
+  }
+
+  test(`a double tap on Export in Settings, ${gap}ms apart, downloads one file`, async ({
+    page,
+  }) => {
+    await countTapsAsIPhone(page);
+    await page.goto("/settings");
     const downloads: string[] = [];
     page.on("download", (download) =>
       downloads.push(download.suggestedFilename()),
     );
 
-    const tapped = await doubleTap(
-      page,
-      reminder.getByRole("button", { name }),
-    );
+    await doubleTap(page, page.getByRole("button", { name: "Export" }), gap);
 
-    await expect(reminder).toBeHidden();
-    // Long enough for a second act, or for a glossary to open.
+    await expect(page.getByText("Last export: today")).toBeVisible();
     await page.waitForTimeout(500);
-    await expect(page).toHaveURL("/");
-    expect(downloads).toHaveLength(files);
-    // A link did move up under the finger.
-    const link = await page.evaluate(
-      ({ x, y }) => document.elementFromPoint(x, y)?.closest("a")?.pathname,
-      tapped,
-    );
-    expect(link).toBeDefined();
-    // And the next tap is heard.
-    await page.getByRole("link", { name: "B", exact: true }).tap();
-    await expect(
-      page.getByRole("heading", { level: 1, name: "B" }),
-    ).toBeVisible();
+    expect(downloads).toHaveLength(1);
   });
 }
 
-test("a double tap on Export in Settings downloads one file", async ({
+test("quick taps on different buttons all count, as does one after a pause", async ({
   page,
 }) => {
-  await page.goto("/settings");
-  const downloads: string[] = [];
-  page.on("download", (download) =>
-    downloads.push(download.suggestedFilename()),
-  );
+  await countTapsAsIPhone(page);
+  await page.goto("/");
+  await createGlossary(page, "Trip to Rome");
+  for (const term of ["casa", "mela"]) {
+    await addEntry(page, term, "in English");
+    await expect(page.getByRole("heading", { name: term })).toBeVisible();
+  }
+  await page.getByRole("link", { name: "Train Trip to Rome" }).tap();
+  const reveal = page.getByRole("button", { name: "Show translations" });
+  const missed = page.getByRole("button", { name: "I didn't" });
+  const { x, y } = await centreOf(reveal);
+  // Where "I knew it" will be, then where "I didn't" will.
+  const first = page.touchscreen.tap(x / 2, y);
+  await page.waitForTimeout(150);
+  await Promise.all([first, page.touchscreen.tap(x * 1.5, y)]);
+  // Answered, or it would still show the answers.
+  await expect(reveal).toBeVisible();
 
-  await doubleTap(page, page.getByRole("button", { name: "Export" }));
+  await page.waitForTimeout(600);
+  await page.touchscreen.tap(x * 1.5, y);
+  await expect(missed).toBeVisible();
+  await page.waitForTimeout(600);
+  await page.touchscreen.tap(x * 1.5, y);
 
-  await expect(page.getByText("Last export: today")).toBeVisible();
-  await page.waitForTimeout(500);
-  expect(downloads).toHaveLength(1);
+  await expect(
+    page.getByRole("heading", { name: "You knew 0 of 2" }),
+  ).toBeVisible();
 });

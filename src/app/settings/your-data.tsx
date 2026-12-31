@@ -5,6 +5,7 @@ import { browser } from "react-dom";
 
 import { Button } from "@/components/ui/button";
 import { daysAgoText } from "@/lib/calendar-date";
+import { ignoreSecondTap } from "@/lib/ignore-second-tap";
 import { useLastExport } from "@/lib/storage";
 import { FieldError } from "@/components/ui/field";
 import { useExport } from "@/lib/use-export";
@@ -28,7 +29,7 @@ export function YourData() {
           ? "never"
           : daysAgoText(lastExport.date, currentDate)}
       </p>
-      <Button onClick={handleExport}>Export</Button>
+      <Button onClick={ignoreSecondTap(handleExport)}>Export</Button>
       {exportFailure && <FieldError>{exportFailure}</FieldError>}
     </div>
   );
