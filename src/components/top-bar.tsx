@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { SearchLink } from "@/components/search-link";
 import { SettingsLink } from "@/components/settings-link";
 import { Wordmark } from "@/components/wordmark";
+import { restartSearch } from "@/lib/search-start";
 import { useShortcut } from "@/lib/use-shortcut";
 
 /**
@@ -34,7 +35,15 @@ function Bar() {
         >
           <Wordmark size={32} />
         </Link>
-        <SearchLink className="mx-auto w-full max-w-md shrink" />
+        <SearchLink
+          className="mx-auto w-full max-w-md shrink"
+          onNavigate={(event) => {
+            // To the URL already open, it wouldn't start the screen afresh.
+            if (pathname !== "/search") return;
+            event.preventDefault();
+            restartSearch();
+          }}
+        />
         <SettingsLink className="-mr-2" />
       </div>
     </header>

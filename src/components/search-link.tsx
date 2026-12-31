@@ -5,9 +5,13 @@ import Link from "next/link";
 import { buttonVariants } from "@/components/ui/button";
 
 /** Leads to a search of every glossary, and looks like the field it leads to. */
-export function SearchLink({ className }: { className?: string }) {
+export function SearchLink({
+  className,
+  ...props
+}: Pick<React.ComponentProps<typeof Link>, "className" | "onNavigate">) {
   return (
     <Link
+      {...props}
       href="/search"
       className={cn(
         buttonVariants({ variant: "outline" }),

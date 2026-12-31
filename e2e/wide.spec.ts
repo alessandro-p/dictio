@@ -224,6 +224,27 @@ test("/ opens search with its field focused and empty", async ({ page }) => {
   await expect(heading(page, "Trip to Rome")).toBeVisible();
 });
 
+// There the link leads to the URL that is already open.
+test("the top bar's search link starts a new search on the search screen", async ({
+  page,
+}) => {
+  await openGlossary(page, ["casa"]);
+  await page.getByRole("link", { name: "Search this glossary" }).click();
+  const field = page.getByRole("searchbox");
+  const glossary = page.getByRole("combobox", { name: "Glossary" });
+  await expect(glossary).toHaveValue("Trip to Rome");
+  await field.fill("casa");
+
+  await topBar(page)
+    .getByRole("link", { name: "Search every glossary" })
+    .click();
+
+  await expect(field).toHaveAccessibleName("Search every glossary");
+  await expect(field).toHaveValue("");
+  await expect(field).toBeFocused();
+  await expect(glossary).toHaveValue("");
+});
+
 // Next.js keeps the screens that a person has left, hidden.
 test("n opens New entry where the person has scrolled to, also after other screens", async ({
   page,

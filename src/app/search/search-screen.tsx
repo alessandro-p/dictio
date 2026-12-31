@@ -12,7 +12,11 @@ import { entryCountText } from "@/components/glossary-summary";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { searchEntries } from "@/lib/search";
-import { clearSearchStart, searchStartGlossaryId } from "@/lib/search-start";
+import {
+  clearSearchStart,
+  searchStartGlossaryId,
+  useSearchRestarts,
+} from "@/lib/search-start";
 import {
   compareEntries,
   passesFilters,
@@ -31,8 +35,11 @@ export function SearchScreen() {
   use(browser("Entries are stored in this browser's IndexedDB."));
 
   // Next.js keeps the screen after the person leaves it. Coming back finds the
-  // search as it was, while opening search anew starts a new one.
-  return <OpenSearch key={useRouter().bfcacheId} />;
+  // search as it was, while opening search anew starts a new one. Opening it
+  // from itself leaves the id as it was, so that is counted apart.
+  const { bfcacheId } = useRouter();
+  const restarts = useSearchRestarts();
+  return <OpenSearch key={`${bfcacheId} ${restarts}`} />;
 }
 
 function OpenSearch() {
