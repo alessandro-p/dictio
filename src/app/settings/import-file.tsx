@@ -55,6 +55,7 @@ export function ImportFile({
   const buttonRef = useRef<HTMLButtonElement>(null);
   const pickerRef = useRef<HTMLInputElement>(null);
   const isShown = useRef(false);
+  const choiceCount = useRef(0);
   const [current, setCurrent] = useState<Import>();
 
   // Next.js keeps the screen after the person leaves it. Coming back mustn't
@@ -72,10 +73,12 @@ export function ImportFile({
     // Choosing the same file again is no change unless it's taken out.
     event.target.value = "";
     if (!file) return;
+    const choice = ++choiceCount.current;
     // Taken away first, so that a second refusal is announced too.
     setCurrent(undefined);
     const next = await readFile(file);
-    if (isShown.current) setCurrent(next);
+    // A slow file mustn't answer for one that was chosen after it.
+    if (isShown.current && choice === choiceCount.current) setCurrent(next);
   }
 
   function handleImported(file: ValidFile) {

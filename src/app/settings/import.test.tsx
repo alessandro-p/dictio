@@ -264,6 +264,59 @@ test("a file that can't be read says so, and changes nothing", async () => {
   );
 });
 
+/** A file that takes until `finishReading` to be read. */
+function slowFile(name: string) {
+  let finishReading: (text: string) => void = () => {};
+  const text = new Promise<string>((resolve) => (finishReading = resolve));
+  const file = Object.assign(deviceFile("", name), { text: () => text });
+  return {
+    file,
+    finishReading: (read: string) => act(async () => finishReading(read)),
+  };
+}
+
+/** What the open confirmation says will be lost and loaded. */
+function description(confirmation: HTMLElement) {
+  const id = confirmation.getAttribute("aria-describedby") ?? "";
+  return document.getElementById(id)?.textContent;
+}
+
+test.each([
+  { earlier: "a file to confirm", text: dictioFile([milan]) },
+  { earlier: "a damaged file", text: "" },
+])(
+  "$earlier says nothing once another file has been chosen",
+  async ({ text }) => {
+    const user = userEvent.setup();
+    await openYourData();
+    const first = slowFile("first.json");
+    const last = slowFile("last.json");
+    await chooseFile(user, first.file);
+    await chooseFile(user, last.file);
+
+    await first.finishReading(text);
+
+    expect(queryConfirmation()).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+
+    await last.finishReading(dictioFile([]));
+    expect(description(await findConfirmation())).toContain("“last.json”");
+  },
+);
+
+test("a slow file doesn't change the confirmation of one chosen after it", async () => {
+  const user = userEvent.setup();
+  await openYourData();
+  const first = slowFile("first.json");
+  await chooseFile(user, first.file);
+  await chooseFile(user, deviceFile(dictioFile([]), "last.json"));
+  const confirmation = await findConfirmation();
+
+  await first.finishReading(dictioFile([milan]));
+
+  expect(description(confirmation)).toContain("“last.json” has no glossaries.");
+});
+
 test("an import that fails halfway changes nothing, and trying again works", async () => {
   const user = userEvent.setup();
   await saveGlossary([{ term: "casa" }]);
