@@ -166,6 +166,16 @@ test("the second tap of a double tap neither answers a card nor reveals the next
   expect(button(REVEAL)).toBeTruthy();
 });
 
+test("a slow double click, which the browser counts, answers nothing", async () => {
+  const first = await openTwoCards();
+
+  tapAt(button(REVEAL), { x: 100 });
+  // Where the system's double click is slow.
+  tapAt(button(KNEW), { x: 100, after: 1000, detail: 2 });
+
+  expect(cardTerm()).toBe(first);
+});
+
 test("a double tap that begins on something else reveals nothing", async () => {
   await openTwoCards();
 

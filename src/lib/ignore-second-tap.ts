@@ -13,8 +13,9 @@ let secondTap: MouseEvent | undefined;
 let isActedOn = false;
 
 /**
- * Tells a second tap by its time and place. `detail` should count the clicks of
- * a double tap, but WebKit's source has it at 1 for every tap on an iPhone.
+ * Tells a second tap by the browser's count, or by its time and place. `detail`
+ * counts the clicks of a double click, however slow the system lets one be, but
+ * WebKit's source has it at 1 for every tap on an iPhone.
  */
 function followTap(event: MouseEvent) {
   // From the keyboard. Each one counts, and a tap after it starts afresh.
@@ -24,9 +25,10 @@ function followTap(event: MouseEvent) {
   }
   const { timeStamp: time, clientX: x, clientY: y } = event;
   const isSecond =
-    lastTap !== undefined &&
-    time - lastTap.time <= DOUBLE_TAP_MS &&
-    Math.hypot(x - lastTap.x, y - lastTap.y) < SAME_SPOT_PX;
+    event.detail > 1 ||
+    (lastTap !== undefined &&
+      time - lastTap.time <= DOUBLE_TAP_MS &&
+      Math.hypot(x - lastTap.x, y - lastTap.y) < SAME_SPOT_PX);
   lastTap = { time, x, y };
   secondTap = isSecond ? event : undefined;
   if (!isSecond) {

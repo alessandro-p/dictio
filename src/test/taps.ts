@@ -26,17 +26,22 @@ export function pauseBeforeTaps() {
 }
 
 /**
- * Taps an element at a place, this many ms after the last tap. The browser says
- * that it's a first tap even when it isn't, as an iPhone does.
+ * Taps an element at a place, this many ms after the last tap. Unless given a
+ * `detail`, the browser says that it's a first tap even when it isn't, as an
+ * iPhone does.
  */
 export function tapAt(
   element: Element,
-  { x, after = PAUSE_MS }: { x: number; after?: number },
+  {
+    x,
+    after = PAUSE_MS,
+    detail = 1,
+  }: { x: number; after?: number; detail?: number },
 ) {
   const tap = new MouseEvent("click", {
     bubbles: true,
     cancelable: true,
-    detail: 1,
+    detail,
     clientX: x,
   });
   setTime(tap, after);
