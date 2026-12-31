@@ -96,7 +96,9 @@ async function layoutProblems(page: Page) {
 
       // Nothing scrolls to the rest of a placeholder, or of a select's.
       let placeholder = "";
-      if (control instanceof HTMLSelectElement && !control.value) {
+      if (control instanceof HTMLInputElement && !control.value) {
+        placeholder = control.placeholder;
+      } else if (control instanceof HTMLSelectElement && !control.value) {
         placeholder = control.selectedOptions[0]?.text ?? "";
       }
       const context = document.createElement("canvas").getContext("2d");
@@ -201,6 +203,8 @@ test("text at 200% leaves every control whole and no title's words broken", asyn
   expect.soft(await layoutProblems(page), "the end of training").toEqual([]);
 
   await page.goto("/search");
+  await expect(page.getByRole("combobox", { name: "Tag" })).toBeVisible();
+  expect.soft(await layoutProblems(page), "search before typing").toEqual([]);
   await page.getByRole("searchbox").fill("in English");
   await expect(
     page.getByRole("button", { name: "Delete appuntamento" }),
