@@ -5,7 +5,7 @@ import { use } from "react";
 import { browser } from "react-dom";
 
 import { MissingGlossary } from "@/components/missing-glossary";
-import { useGlossaryId } from "@/lib/glossary-url";
+import { useScreenGlossaryId } from "@/lib/glossary-url";
 import { useEntries, useGlossary } from "@/lib/storage";
 
 import { TrainSkeleton } from "./train-skeleton";
@@ -14,7 +14,7 @@ import { TrainingSession } from "./training-session";
 export function TrainScreen() {
   use(browser("Entries are stored in this browser's IndexedDB."));
 
-  const id = useGlossaryId();
+  const id = useScreenGlossaryId("/train");
   // Next.js keeps the screen after the person leaves it. Coming back finds the
   // session as it was, while Train starts a new one.
   const { bfcacheId } = useRouter();
