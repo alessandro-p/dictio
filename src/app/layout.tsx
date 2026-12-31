@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Nunito } from "next/font/google";
 import { DatabaseNotice } from "@/components/database-notice";
 import { PlaygroundBanner } from "@/components/playground-banner";
+import { SinglePress } from "@/components/single-press";
 import { ThemeSync } from "@/components/theme-sync";
 import { TopBar } from "@/components/top-bar";
 import { UndoBar } from "@/components/undo-bar";
@@ -36,6 +37,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <UndoBar />
         <DatabaseNotice />
         <ThemeSync />
+        <SinglePress />
       </body>
     </html>
   );

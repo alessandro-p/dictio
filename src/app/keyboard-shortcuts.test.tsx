@@ -1,4 +1,4 @@
-import { act, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test } from "vitest";
 
@@ -146,6 +146,17 @@ test("keys that belong to the browser, such as Ctrl+N, aren't shortcuts", async 
   await openHome();
 
   await user.keyboard("{Control>}n/{/Control}{Meta>}n/{/Meta}{Alt>}n/{/Alt}");
+
+  expect(url()).toBe("/");
+});
+
+// The repeats that come before the next screen does go to the one still there.
+test("a key that is held is one press of a shortcut", async () => {
+  await openHome();
+
+  for (const key of ["/", "n"]) {
+    fireEvent.keyDown(document.body, { key, repeat: true });
+  }
 
   expect(url()).toBe("/");
 });
