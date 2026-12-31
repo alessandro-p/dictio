@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { addEntry, openNewEntry } from "./new-entry";
+import { addEntry, openNewEntry, openNewEntryFromHome } from "./new-entry";
 import { chooseFile } from "./seed";
 
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
@@ -43,8 +43,8 @@ async function importGlossaries(page: Page) {
 /**
  * What is wrong on the page, or in the dialog over it: controls past the edge
  * of the screen, behind something even once scrolled to, or too small for their
- * text; words of titles and of the Undo bar that go on on another line; and a
- * page wider than the screen.
+ * text; placeholders cut off; words of titles and of the Undo bar that go on on
+ * another line; and a page wider than the screen.
  */
 async function layoutProblems(page: Page) {
   return page.evaluate(() => {
@@ -58,7 +58,7 @@ async function layoutProblems(page: Page) {
       document.body;
     const controls = [
       ...root.querySelectorAll(
-        "a, button, input:not([aria-hidden=true]), textarea, label:has([role=radio])",
+        "a, button, input:not([aria-hidden=true]), select, textarea, label:has([role=radio])",
       ),
     ].filter(isVisible);
     if (controls.length === 0) problems.push("no controls");
@@ -93,6 +93,25 @@ async function layoutProblems(page: Page) {
       const label = (control as HTMLInputElement).labels?.[0];
       const name = control.ariaLabel ?? (label ?? control).textContent;
       if (isCovered || isTooSmall) problems.push(`control: ${name}`);
+
+      // Nothing scrolls to the rest of a placeholder, or of a select's.
+      let placeholder = "";
+      if (control instanceof HTMLSelectElement && !control.value) {
+        placeholder = control.selectedOptions[0]?.text ?? "";
+      }
+      const context = document.createElement("canvas").getContext("2d");
+      if (!context) throw new Error("No canvas to measure text with");
+      context.font = style.font;
+      // Not clientWidth, which leaves the padding out of an input's only.
+      const room =
+        (control as HTMLElement).offsetWidth -
+        parseFloat(style.borderLeftWidth) -
+        parseFloat(style.borderRightWidth) -
+        parseFloat(style.paddingLeft) -
+        parseFloat(style.paddingRight);
+      if (context.measureText(placeholder).width > room) {
+        problems.push(`placeholder: ${placeholder}`);
+      }
     }
 
     const titles = root.querySelectorAll("h1, h2, h3, section[aria-label] p");
@@ -131,6 +150,20 @@ test("text at 200% leaves every control whole and no title's words broken", asyn
     // Too long for one line.
     `word: ${LONG_NAME}`,
   ]);
+
+  const entrySheet = await openNewEntryFromHome(page);
+  await entrySheet.getByLabel("Glossary").selectOption("");
+  expect.soft(await layoutProblems(page), "New entry from home").toEqual([]);
+  await entrySheet.getByRole("button", { name: "Close" }).click();
+  await expect(entrySheet).toBeHidden();
+
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await page.getByRole("menuitem", { name: "New glossary" }).click();
+  const glossarySheet = page.getByRole("dialog", { name: "New glossary" });
+  await expect(glossarySheet).toBeVisible();
+  expect.soft(await layoutProblems(page), "New glossary").toEqual([]);
+  await glossarySheet.getByRole("button", { name: "Close" }).click();
+  await expect(glossarySheet).toBeHidden();
 
   await glossary.click();
   const deleteButton = page.getByRole("button", { name: "Delete arrivederci" });
