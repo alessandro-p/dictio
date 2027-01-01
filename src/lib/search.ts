@@ -94,9 +94,22 @@ function readNormalisedTexts(entry: Entry) {
 }
 
 /**
- * What texts that differ only in case or accents have in common. In capitals,
- * because small letters can differ where capitals don't: σ and ς, ß and ss.
+ * What texts that differ only in case or accents have in common.
+ *
+ * Ignored: case, and the marks U+0300 to U+036F, which are the accents of
+ * Latin, Greek and Cyrillic. Not ignored: every other mark, as it can be a
+ * vowel or change the sound, as in Hindi, Thai and Japanese. That includes
+ * the vowel points of Arabic and Hebrew.
  */
 function normalise(text: string) {
-  return text.normalize("NFD").replace(/\p{M}/gu, "").toUpperCase();
+  return (
+    text
+      .normalize("NFD")
+      .replace(/[\u0300-\u036F]/g, "")
+      // Joins each mark left to its letter again, or き would be found in ぎ.
+      // Not the whole text, as 하 would then no longer be found in 한.
+      .replace(/\P{M}\p{M}+/gu, (letter) => letter.normalize("NFC"))
+      // Small letters can differ where capitals don't: σ and ς, ß and ss.
+      .toUpperCase()
+  );
 }
