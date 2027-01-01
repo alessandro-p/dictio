@@ -142,6 +142,55 @@ test("a capital and a small letter match even where they differ in form", async 
   await expectResults(["straße"]);
 });
 
+test.each([
+  { language: "Greek", query: "κοσμος", term: "κόσμος" },
+  { language: "Cyrillic", query: "елка", term: "ёлка" },
+])("$language accents are ignored", async ({ query, term }) => {
+  const user = userEvent.setup();
+  await saveGlossary([{ term }]);
+
+  await searchFor(user, query);
+
+  await expectResults([term]);
+});
+
+test.each([
+  { language: "Hindi", query: "की", other: "क" },
+  { language: "Thai", query: "กี", other: "กา" },
+  { language: "Japanese", query: "かき", other: "かぎ" },
+  { language: "Japanese", query: "かぎ", other: "かき" },
+  // Decomposed, கொ is கெ and another mark.
+  { language: "Tamil", query: "கெ", other: "கொ" },
+])(
+  "$language marks count: $query doesn't find $other",
+  async ({ query, other }) => {
+    const user = userEvent.setup();
+    await saveGlossary([{ term: query }, { term: other }]);
+
+    await searchFor(user, query);
+
+    await expectResults([query]);
+  },
+);
+
+test("a mark that counts matches whether typed apart or as one character", async () => {
+  const user = userEvent.setup();
+  await saveGlossary([{ term: "かぎ" }]);
+
+  await searchFor(user, "かき\u3099");
+
+  await expectResults(["かぎ"]);
+});
+
+test("a Korean syllable finds one that adds a final consonant to it", async () => {
+  const user = userEvent.setup();
+  await saveGlossary([{ term: "한국" }]);
+
+  await searchFor(user, "하");
+
+  await expectResults(["한국"]);
+});
+
 test("results go by the best field matched, then alphabetically, each entry once", async () => {
   const user = userEvent.setup();
   await saveGlossary([
