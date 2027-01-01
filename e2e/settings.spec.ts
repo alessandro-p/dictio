@@ -91,39 +91,64 @@ async function followBannerLink(page: Page) {
 test.describe("on a phone", () => {
   test.use({ viewport });
 
-  test("after the banner's link, Tab carries on from About your data", async ({
-    page,
-  }) => {
-    const about = page.getByRole("region", { name: "About your data" });
-    const first = page.getByRole("link", { name: "Go to Your data" });
-    const expectTabIntoAbout = async () => {
-      await expect(about).toBeFocused();
+  // Each way to the section is a test of its own, so that a failure names it.
+  test.describe("after the banner's link, Tab carries on from About your data", () => {
+    const expectTabIntoAbout = async (page: Page) => {
+      await expect(
+        page.getByRole("region", { name: "About your data" }),
+      ).toBeFocused();
       await page.keyboard.press("Tab");
-      await expect(first).toBeFocused();
+      await expect(
+        page.getByRole("link", { name: "Go to Your data" }),
+      ).toBeFocused();
     };
 
-    // From another screen.
-    await page.goto("/");
-    await followBannerLink(page);
-    await expectTabIntoAbout();
+    test("from another screen", async ({ page }) => {
+      await page.goto("/");
+      await followBannerLink(page);
+      await expectTabIntoAbout(page);
+    });
 
-    // From Settings, already at the section's URL.
-    await followBannerLink(page);
-    await expectTabIntoAbout();
+    test("from Settings, already at the section's URL", async ({ page }) => {
+      await page.goto("/");
+      await followBannerLink(page);
+      await expectTabIntoAbout(page);
 
-    // From a screen that Settings was shown before.
-    await page.getByRole("link", { name: "Back to your glossaries" }).click();
-    await followBannerLink(page);
-    await expectTabIntoAbout();
+      await followBannerLink(page);
+      await expectTabIntoAbout(page);
+    });
 
-    // From the top of Settings.
+    test("from a screen that Settings was shown before", async ({ page }) => {
+      await page.goto("/");
+      await followBannerLink(page);
+      await expectTabIntoAbout(page);
+
+      await page.getByRole("link", { name: "Back to your glossaries" }).click();
+      // Home's heading takes focus once home is there, also from a link that
+      // got it before. Enter would then follow nothing.
+      await expect(
+        page.getByRole("heading", { level: 1, name: "dictio" }),
+      ).toBeFocused();
+      await followBannerLink(page);
+      await expectTabIntoAbout(page);
+    });
+
+    test("from the top of Settings", async ({ page }) => {
+      await page.goto("/settings");
+      await expect(page.getByRole("radiogroup")).toBeVisible();
+      await followBannerLink(page);
+      await expectTabIntoAbout(page);
+    });
+  });
+
+  test("after the link to Your data, Tab carries on from there", async ({
+    page,
+  }) => {
     await page.goto("/settings");
-    await expect(page.getByRole("radiogroup")).toBeVisible();
-    await followBannerLink(page);
-    await expectTabIntoAbout();
+    await expect(page.getByRole("button", { name: "Export" })).toBeVisible();
 
-    // To the section before it.
-    await page.keyboard.press("Enter");
+    await page.getByRole("link", { name: "Go to Your data" }).press("Enter");
+
     await expect(
       page.getByRole("region", { name: "Your data", exact: true }),
     ).toBeFocused();
