@@ -1,6 +1,6 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
-import { beforeEach, expect, test } from "vitest";
+import { beforeEach, describe, expect, test } from "vitest";
 
 import { expectNoAxeViolations } from "@/test/axe";
 import { fakeDevice } from "@/test/device";
@@ -30,6 +30,16 @@ function topBar() {
 async function expectFocusOn(name: string) {
   const button = await findButton(name);
   await waitFor(() => expect(document.activeElement).toBe(button));
+}
+
+/** Goes on with Tab alone until this has focus, as someone without a mouse. */
+async function tabTo(user: UserEvent, target: HTMLElement) {
+  const controls = document.querySelectorAll("a, button, input, select").length;
+  for (let presses = 0; presses < controls; presses++) {
+    await user.tab();
+    if (document.activeElement === target) return;
+  }
+  throw new Error("Tab never gets there");
 }
 
 /** Presses the grey around the open form. */
@@ -198,4 +208,96 @@ test("a form keeps what was typed when the window gets narrow or wide", async ()
   changeDevice({ isWide: false });
   await user.keyboard("{Escape}");
   await expectFocusOn("Add");
+});
+
+test.each([
+  { at: "home", open: () => "/" },
+  { at: "a glossary", open: (id: string) => `/glossary?id=${id}` },
+  { at: "Settings", open: () => "/settings" },
+])("search opens from $at with Tab and Enter alone", async ({ open }) => {
+  const user = userEvent.setup();
+  await openRoute(open(await saveGlossary([{ term: "casa" }])));
+
+  await screen.findByRole("heading", { level: 1 });
+  await tabTo(
+    user,
+    topBar().getByRole("link", { name: "Search every glossary" }),
+  );
+  await user.keyboard("{Enter}");
+
+  const search = await screen.findByRole<HTMLInputElement>("searchbox", {
+    name: "Search every glossary",
+  });
+  await waitFor(() => expect(document.activeElement).toBe(search));
+  expect(search.value).toBe("");
+  expect(url()).toBe("/search");
+});
+
+test.each([
+  { at: "home", open: () => "/" },
+  { at: "a glossary", open: (id: string) => `/glossary?id=${id}` },
+])(
+  "New entry opens from $at with Tab and Enter alone, and closing it returns focus to its button",
+  async ({ open }) => {
+    const user = userEvent.setup();
+    const screenUrl = open(await saveGlossary([{ term: "casa" }]));
+    await openRoute(screenUrl);
+
+    await tabTo(user, await findButton("New entry"));
+    await user.keyboard("{Enter}");
+
+    const dialog = await screen.findByRole("dialog", { name: "New entry" });
+    await waitFor(() =>
+      expect(dialog.contains(document.activeElement)).toBe(true),
+    );
+    await user.keyboard("{Escape}");
+    await expectFocusOn("New entry");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(url()).toBe(screenUrl);
+  },
+);
+
+// A single key that acts would need a setting to turn it off (WCAG 2.1.4).
+describe.each(["/", "n"])("pressing %s does nothing", (key) => {
+  test.each([
+    {
+      at: "home",
+      open: () => "/",
+      focused: { role: "button", name: "New entry" },
+    },
+    {
+      at: "a glossary",
+      open: (id: string) => `/glossary?id=${id}`,
+      focused: { role: "button", name: "Edit casa" },
+    },
+    {
+      at: "search",
+      open: () => "/search",
+      focused: { role: "link", name: "Back to your glossaries" },
+    },
+    {
+      at: "Settings",
+      open: () => "/settings",
+      focused: { role: "link", name: "Back to your glossaries" },
+    },
+    {
+      at: "training",
+      open: (id: string) => `/train?id=${id}`,
+      focused: { role: "button", name: "Show translations" },
+    },
+  ])("on $at", async ({ open, focused }) => {
+    const user = userEvent.setup();
+    const screenUrl = open(await saveGlossary([{ term: "casa" }]));
+    await openRoute(screenUrl);
+    const control = await screen.findByRole(focused.role, {
+      name: focused.name,
+    });
+    act(() => control.focus());
+
+    await user.keyboard(key);
+
+    expect(url()).toBe(screenUrl);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement).toBe(control);
+  });
 });

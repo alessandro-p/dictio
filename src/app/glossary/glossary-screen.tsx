@@ -25,7 +25,6 @@ import { useEntries, useGlossary } from "@/lib/storage";
 import { useCardFocusAfterUndo } from "@/lib/use-card-focus-after-undo";
 import { useEditButtons } from "@/lib/use-edit-buttons";
 import { useFocusAfterEdit } from "@/lib/use-focus-after-edit";
-import { useNewEntryShortcut } from "@/lib/use-shortcut";
 import { useIsWideScreen } from "@/lib/use-wide-screen";
 
 import { GlossarySettings } from "./glossary-settings";
@@ -61,9 +60,6 @@ function StoredGlossary({ id }: { id: string }) {
   const findEditOpener = useFocusAfterEdit({
     findEditButton: editButtons.find,
     findFallback: () => addRef.current,
-  });
-  const findNewEntryOpener = useNewEntryShortcut(addRef, {
-    isEnabled: Boolean(glossary && entries),
   });
 
   if (glossary === undefined || !entries) return <GlossarySkeleton />;
@@ -170,7 +166,7 @@ function StoredGlossary({ id }: { id: string }) {
           onClick={() => openSheet("new-entry")}
         />
       )}
-      <FormSheet name="new-entry" title="New entry" opener={findNewEntryOpener}>
+      <FormSheet name="new-entry" title="New entry" opener={addRef}>
         <EntryForm sheet="new-entry" glossary={glossary} />
       </FormSheet>
     </div>

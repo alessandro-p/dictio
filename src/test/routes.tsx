@@ -16,6 +16,12 @@ export async function openRoute(url: string) {
   const { default: TrainPage } = await import("@/app/train/page");
   const { TopBar } = await import("@/components/top-bar");
   const { UndoBar } = await import("@/components/undo-bar");
+  const { useIsWideScreen } = await import("@/lib/use-wide-screen");
+
+  /** CSS hides the top bar on a phone, which jsdom doesn't load. */
+  function Top() {
+    return useIsWideScreen() && <TopBar />;
+  }
 
   function Page() {
     switch (usePathname()) {
@@ -31,11 +37,9 @@ export async function openRoute(url: string) {
         return <Home />;
     }
   }
-  // CSS hides it on a phone, which jsdom doesn't load.
-  const { isWideScreen } = await import("@/lib/use-wide-screen");
   return render(
     <>
-      {isWideScreen() && <TopBar />}
+      <Top />
       <Page />
       <UndoBar />
     </>,

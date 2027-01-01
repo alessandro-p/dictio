@@ -163,20 +163,6 @@ test("focus goes to the form that Forward opens on home", async ({ page }) => {
   await expect(button(page, "New glossary")).toBeFocused();
 });
 
-test("closing a form that n opened right after a move focuses the button for it", async ({
-  page,
-}) => {
-  await createGlossary(page);
-  await expect(title(page, "Trip to Rome")).toBeFocused();
-
-  await page.keyboard.press("n");
-  const form = page.getByRole("dialog", { name: "New entry" });
-  await expect(form.locator(":focus")).toBeVisible();
-  await page.keyboard.press("Escape");
-
-  await expect(button(page, "New entry")).toBeFocused();
-});
-
 // The hidden screen shows the glossary it had until it has read the database.
 test("focus goes to the heading that says a glossary has gone, on Back to it", async ({
   page,

@@ -102,18 +102,14 @@ test("a held letter still repeats in a field", async ({ page }) => {
   await expect(field(page, "Term")).toHaveValue("aaaa");
 });
 
-test("a held n or / opens its screen once, and types nothing there", async ({
-  page,
-}) => {
+test("a held Enter on the search link opens search once", async ({ page }) => {
   await openGlossary(page);
-  await hold(page, "n", () => expect(field(page, "Term")).toBeFocused());
-  await expect(field(page, "Term")).toHaveValue("");
-  await page.keyboard.press("Escape");
-  await expect(form(page, "New entry")).toBeHidden();
+  await page.getByRole("link", { name: "Search every glossary" }).focus();
 
-  const search = page.getByRole("searchbox");
-  await hold(page, "/", () => expect(search).toBeFocused());
-  await expect(search).toHaveValue("");
+  await hold(page, "Enter", () =>
+    expect(page.getByRole("searchbox")).toBeFocused(),
+  );
+
   // In one history entry, which one Back leaves.
   await page.goBack();
   await expect(page.getByRole("heading", { name: "casa" })).toBeVisible();
@@ -134,5 +130,21 @@ test.describe("on a phone with a keyboard", () => {
 
     await expect(item).toBeFocused();
     await expect(page).toHaveURL("/");
+  });
+
+  // A menu's items act as Space goes down, where buttons wait for it to go up.
+  test("a held Space on New glossary opens its form, and types nothing there", async ({
+    page,
+  }) => {
+    await openGlossary(page);
+    await page.getByRole("link", { name: "Back to your glossaries" }).click();
+    await button(page, "Add").press("Enter");
+    const item = page.getByRole("menuitem", { name: "New glossary" });
+    await item.focus();
+    const name = form(page, "New glossary").getByLabel("Name", { exact: true });
+
+    await hold(page, "Space", () => expect(name).toBeFocused());
+
+    await expect(name).toHaveValue("");
   });
 });

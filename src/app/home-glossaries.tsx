@@ -22,7 +22,6 @@ import {
   type Glossary,
 } from "@/lib/storage";
 import { useFocusAfterUndo } from "@/lib/undo";
-import { useNewEntryShortcut } from "@/lib/use-shortcut";
 import { useIsWideScreen } from "@/lib/use-wide-screen";
 
 import { ExportReminder } from "./export-reminder";
@@ -44,10 +43,6 @@ export function HomeGlossaries() {
   const lastExport = useLastExport();
   const snoozedUntil = useExportReminderSnoozedUntil();
   const isWide = useIsWideScreen();
-  const hasGlossaries = glossaries !== undefined && glossaries.length > 0;
-  const findNewEntryOpener = useNewEntryShortcut(addRef, {
-    isEnabled: hasGlossaries,
-  });
   useFocusAfterUndo(() => addRef.current);
   if (
     !glossaries ||
@@ -58,6 +53,7 @@ export function HomeGlossaries() {
     return <HomeSkeleton />;
   }
 
+  const hasGlossaries = glossaries.length > 0;
   const openNewGlossary = () => openSheet("new-glossary");
   return (
     <div className="pb-20 md:pb-0">
@@ -109,11 +105,7 @@ export function HomeGlossaries() {
           />
         ))}
       {hasGlossaries && (
-        <FormSheet
-          name="new-entry"
-          title="New entry"
-          opener={findNewEntryOpener}
-        >
+        <FormSheet name="new-entry" title="New entry" opener={addRef}>
           <NewEntryForm
             glossaries={glossaries}
             lastGlossaryId={lastGlossaryId}

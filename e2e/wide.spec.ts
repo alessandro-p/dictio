@@ -250,22 +250,6 @@ test("the top bar stays in reach, and covers nothing it leads to", async ({
   );
 });
 
-test("/ opens search with its field focused and empty", async ({ page }) => {
-  await openGlossary(page, ["casa"]);
-
-  await page.keyboard.press("/");
-
-  const field = page.getByRole("searchbox", { name: "Search every glossary" });
-  await expect(field).toBeFocused();
-  await expect(field).toHaveValue("");
-  await expect(page).toHaveURL("/search");
-  await page.keyboard.type("n/a");
-  await expect(field).toHaveValue("n/a");
-
-  await page.goBack();
-  await expect(heading(page, "Trip to Rome")).toBeVisible();
-});
-
 // There the link leads to the URL that is already open.
 test("the top bar's search link starts a new search on the search screen", async ({
   page,
@@ -288,26 +272,28 @@ test("the top bar's search link starts a new search on the search screen", async
 });
 
 // Next.js keeps the screens that a person has left, hidden.
-test("n opens New entry where the person has scrolled to, also after other screens", async ({
+test("New entry opens once after other screens, and closing it returns focus and keeps the scroll position", async ({
   page,
 }) => {
   await openGlossary(page, MANY);
-  await page.keyboard.press("/");
+  await topBar(page)
+    .getByRole("link", { name: "Search every glossary" })
+    .press("Enter");
   await expect(page.getByRole("searchbox")).toBeFocused();
   await page.goBack();
   await expect(heading(page, "Trip to Rome")).toBeVisible();
-  await page.evaluate(() => window.scrollTo(0, 300));
+  // As far as leaves the button in view.
+  await page.evaluate(() => window.scrollTo(0, 30));
 
-  await page.keyboard.press("n");
+  await button(page, "New entry").press("Enter");
 
   const dialog = page.getByRole("dialog", { name: "New entry" });
-  const term = dialog.getByLabel("Term", { exact: true });
-  await expect(term).toBeFocused();
-  await expect(term).toHaveValue("");
+  await expect(dialog.getByLabel("Term", { exact: true })).toBeFocused();
   await expect(page.getByRole("dialog")).toHaveCount(1);
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
+  await expect(button(page, "New entry")).toBeFocused();
   // Long enough for a late scroll, if there were one.
   await page.waitForTimeout(300);
-  expect(await scrollTop(page)).toBe(300);
+  expect(await scrollTop(page)).toBe(30);
 });

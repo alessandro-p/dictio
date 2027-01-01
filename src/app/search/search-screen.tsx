@@ -29,7 +29,6 @@ import {
 import { useFocusAfterUndo } from "@/lib/undo";
 import { useEditButtons } from "@/lib/use-edit-buttons";
 import { useFocusAfterEdit } from "@/lib/use-focus-after-edit";
-import { useShortcut } from "@/lib/use-shortcut";
 
 import { FilterPicker } from "./filter-picker";
 
@@ -61,8 +60,6 @@ function OpenSearch() {
   const editButtons = useEditButtons();
 
   useEffect(clearSearchStart, []);
-
-  useShortcut("/", () => fieldRef.current?.focus());
 
   useEffect(() => {
     // Effects run again on coming back, when focus would bring up the keyboard

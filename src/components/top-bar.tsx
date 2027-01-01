@@ -1,29 +1,20 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 
 import { SearchLink } from "@/components/search-link";
 import { SettingsLink } from "@/components/settings-link";
 import { Wordmark } from "@/components/wordmark";
 import { restartSearch } from "@/lib/search-start";
-import { useShortcut } from "@/lib/use-shortcut";
 
 /**
  * Over every screen but training on wide screens. On a phone each screen has a
  * top row of its own instead.
  */
 export function TopBar() {
-  return usePathname() === "/train" ? null : <Bar />;
-}
-
-function Bar() {
-  const router = useRouter();
   const pathname = usePathname();
-  useShortcut("/", () => {
-    // The search screen has a field of its own to focus.
-    if (pathname !== "/search") router.push("/search");
-  });
+  if (pathname === "/train") return null;
 
   return (
     // As tall as the `md:scroll-pt-16` that the layout leaves for it.
